@@ -13,7 +13,7 @@ const VERSION = "1.0.0"
 
 // After uploading to GitHub, replace YOUR_USERNAME with your GitHub username.
 const UPDATE_URL =
-  "https://raw.githubusercontent.com/YOUR_USERNAME/metadata-remover/main/metadata-remover.js"
+  "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/metadata-remover.js"
 
 // ---------- helpers ----------
 
