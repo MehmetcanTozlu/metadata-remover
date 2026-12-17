@@ -16,7 +16,7 @@ The script re-encodes the image from its pixels as a new JPEG, so none of the or
 2. In Scriptable, tap **+** to create a new script, paste the code below and run it once. Replace `YOUR_USERNAME` with your GitHub username:
 
    ```js
-   const r = new Request("https://raw.githubusercontent.com/YOUR_USERNAME/metadata-remover/main/metadata-remover.js")
+   const r = new Request("https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/metadata-remover.js")
    const code = await r.loadString()
    const fm = FileManager.iCloud()
    fm.writeString(fm.joinPath(fm.documentsDirectory(), "Metadata Remover.js"), code)
