@@ -127,7 +127,15 @@ Share a photo → **Run Script** → **Photo Editor**, or run it in Scriptable a
 | **Pixelate** | Drag a box; turns the area into large blocks. Best for faces, plates and names (blur can sometimes be partly reversed, pixelation this coarse cannot) |
 | **Text** | Tap where the text goes, type, tap *Add*. Drag the text to move it; change color and size while it is selected |
 
-**Undo / Redo** at the top left. **Save** stores a copy in Photos, **Files** lets you pick a folder. You can save several times while editing; close the editor with Scriptable's *Close* button. **Full quality:** the saved photo is the original at full resolution; only the pixels you edited are changed, every other pixel stays exactly as it was. A normal 12 MP iPhone photo is also edited at full size. Larger photos (24/48 MP) are edited on a 16 MP working copy (the limit of iOS web views); your edits are then scaled onto the full-resolution original, so the photo itself keeps all its detail. Saved copies contain no metadata.
+**Undo / Redo** at the top left. **Save** stores a copy in Photos, **Files** lets you pick a folder. You can save several times while editing; close the editor with Scriptable's *Close* button. **Full quality:** the saved photo is the original at full resolution; only the pixels you edited are changed, every other pixel stays exactly as it was. While you edit, the screen shows a working copy of at most 2048 px (full-size canvases use more memory than iOS gives Scriptable's web view); when you save, your edits are scaled onto the full-resolution original, so the photo itself keeps all its detail. Saved copies contain no metadata.
+
+**Widget:** add a Scriptable widget with *Script: Photo Editor* (steps under [Adding the widget](#adding-the-widget)). Tapping it opens the editor. The widget parameter sets what it opens:
+
+| Parameter | Tap opens |
+|---|---|
+| *(empty)* | the photo picker |
+| `latest` | your latest photo |
+| `screenshot` | your latest screenshot |
 
 ## Story Reader
 
@@ -154,6 +162,8 @@ Levels are estimated from sentence length, word length and how rare the words ar
 
 To rebuild the library (e.g. after adding books to `BOOKS` in the build script): `python3 tools/build-stories.py`, then upload the `stories/` folder.
 
+**Widget:** add a Scriptable widget with *Script: Story Reader* (steps under [Adding the widget](#adding-the-widget)). It shows your level, how many stories you have read and **today's story** (title, author, minutes; medium and large sizes also show the opening lines). Tapping it opens that story. Today's story stays the same all day until you mark it as read; *Read today's story* in the app opens the same one. Lock Screen widgets work too. Run the app once while online before adding the widget, so the stories are on the phone.
+
 ## Market Widget
 
 Shows:
@@ -170,7 +180,7 @@ Green/red arrows show the change since the previous close. Rates and metals come
 2. Tap **Edit** (top left) → **Add Widget**.
 3. Search for **Scriptable**, pick a size (small, medium or large) and tap **Add Widget**.
 4. While the icons are still jiggling, tap the new widget (or long-press it → **Edit Widget**):
-   - **Script:** Market Widget
+   - **Script:** Market Widget (or Story Reader / Photo Editor)
    - **When Interacting:** Run Script
    - **Parameter:** optional, see below
 5. Tap outside the widget, then **Done**.

@@ -5,10 +5,12 @@
 // Story Reader
 // English short stories for your level (A1–C2), each about 5–10 minutes long.
 // Tap "✓ Read" and that story never comes back. Tap any word to see its meaning.
+// Add it as a Home Screen widget to see today's story and your progress;
+// tapping the widget opens that story.
 // Stories are public-domain classics (Project Gutenberg), graded by difficulty;
 // see tools/build-stories.py.
 
-const VERSION = "1.0.0"
+const VERSION = "1.1.0"
 
 const REPO = "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/"
 const UPDATE_URL = REPO + "story-reader.js"
@@ -206,7 +208,16 @@ async function storiesFor(level) {
   return loaded[level]
 }
 
-async function nextPayload(settings, skipped) {
+// "Today's story": the same unread story all day (until it is read), so the
+// widget and the reader agree on it.
+function todaysStory(unread) {
+  const sorted = [...unread].sort((a, b) => (a.id < b.id ? -1 : 1))
+  const d = new Date()
+  const day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000)
+  return sorted[day % sorted.length]
+}
+
+async function nextPayload(settings, skipped, wantedId) {
   const level = settings.level
   const base = { level, font: settings.font, translateTo: TRANSLATE_TO }
   let stories
@@ -219,7 +230,7 @@ async function nextPayload(settings, skipped) {
   }
   let pool = unread.filter((s) => !skipped.has(s.id))
   if (!pool.length) { skipped.clear(); pool = unread }
-  const story = pool[Math.floor(Math.random() * pool.length)]
+  const story = (wantedId && unread.find((s) => s.id === wantedId)) || pool[Math.floor(Math.random() * pool.length)]
   return { ...base, story, readCount, total: stories.length }
 }
 
@@ -235,7 +246,7 @@ async function chooseLevel() {
   return i >= 0 ? LEVELS[i] : null
 }
 
-async function read(settings) {
+async function read(settings, firstId) {
   const wv = new WebView()
   wv.shouldAllowRequest = (req) => {
     if (/^https?:\/\//i.test(req.url)) { Safari.openInApp(req.url, true); return false }
@@ -246,7 +257,12 @@ async function read(settings) {
   let open = true
   const closed = wv.present(true).then(() => { open = false })
   const skipped = new Set()
-  const show = async () => wv.evaluateJavaScript(`showStory(${JSON.stringify(await nextPayload(settings, skipped))})`)
+  let wanted = firstId
+  const show = async () => {
+    const payload = await nextPayload(settings, skipped, wanted)
+    wanted = null
+    await wv.evaluateJavaScript(`showStory(${JSON.stringify(payload)})`)
+  }
   await show()
 
   while (open) {
@@ -276,6 +292,85 @@ async function read(settings) {
   }
 }
 
+
+// ---------- widget ----------
+
+const W = { bg: new Color("#fbf8f2"), bgDark: new Color("#1b1a20"), fg: new Color("#1d1b18"), fgDark: new Color("#ece8e1"), dim: new Color("#8a847a"), accent: new Color("#0f9d8a") }
+
+async function widgetData(settings) {
+  if (!settings.level) return { needsLevel: true }
+  let stories
+  try { stories = await storiesFor(settings.level) } catch (e) { return { error: "Open Story Reader once while online." } }
+  const unread = stories.filter((s) => !settings.read[s.id])
+  return { level: settings.level, total: stories.length, readCount: stories.length - unread.length, story: unread.length ? todaysStory(unread) : null }
+}
+
+function excerpt(story, max) {
+  const p = story.paragraphs.find((x) => !x.startsWith("## ") && x.length > 40) || story.paragraphs[0] || ""
+  return p.length > max ? p.slice(0, max).replace(/\s+\S*$/, "") + "…" : p
+}
+
+function buildWidget(d, family) {
+  const w = new ListWidget()
+  const base = URLScheme.forRunningScript()
+  w.url = d.story ? `${base}?story=${d.story.id}` : base
+  const tomorrow = new Date(); tomorrow.setHours(24, 1, 0, 0)
+  w.refreshAfterDate = tomorrow
+
+  if (family && family.startsWith("accessory")) {
+    if (family === "accessoryInline") w.addText(d.story ? `📖 ${d.level} · ${d.story.title}` : "📖 Story Reader")
+    else if (family === "accessoryCircular") {
+      const t = w.addText(d.level || "📖"); t.font = Font.boldSystemFont(16); t.centerAlignText()
+      if (d.total) { const p = w.addText(`${d.readCount}/${d.total}`); p.font = Font.systemFont(10); p.centerAlignText() }
+    } else {
+      const h = w.addText(d.level ? `📖 ${d.level} · ${d.readCount}/${d.total} read` : "📖 Story Reader"); h.font = Font.semiboldSystemFont(12)
+      if (d.story) { const t = w.addText(d.story.title); t.font = Font.boldSystemFont(14); t.lineLimit = 2 }
+    }
+    return w
+  }
+
+  w.backgroundColor = Color.dynamic(W.bg, W.bgDark)
+  const fg = Color.dynamic(W.fg, W.fgDark)
+  const small = family === "small"
+  w.setPadding(14, 14, 14, 14)
+
+  const top = w.addStack(); top.centerAlignContent()
+  if (d.level) {
+    const b = top.addStack(); b.backgroundColor = W.accent; b.cornerRadius = 5; b.setPadding(1, 6, 1, 6)
+    const bt = b.addText(d.level); bt.font = Font.boldSystemFont(12); bt.textColor = Color.white()
+    top.addSpacer(6)
+  }
+  const head = top.addText(d.total ? `${d.readCount} / ${d.total} read` : "Story Reader")
+  head.font = Font.mediumSystemFont(12); head.textColor = W.dim
+  w.addSpacer(small ? 6 : 8)
+
+  const say = (text, font, color, lines) => { const t = w.addText(text); t.font = font; t.textColor = color; if (lines) t.lineLimit = lines; return t }
+  if (d.needsLevel) say("Tap to choose your level and start reading.", Font.semiboldSystemFont(15), fg, 4)
+  else if (d.error) say(d.error, Font.systemFont(13), fg, 4)
+  else if (!d.story) say(`🎉 All ${d.level} stories read. Tap to go on.`, Font.semiboldSystemFont(15), fg, 4)
+  else {
+    say("TODAY'S STORY", Font.semiboldSystemFont(10), W.accent)
+    w.addSpacer(2)
+    say(d.story.title, new Font("Georgia-Bold", small ? 16 : 18), fg, small ? 3 : 2)
+    say(`${d.story.author} · ${d.story.minutes} min`, Font.systemFont(12), W.dim, 1)
+    if (!small) {
+      w.addSpacer(6)
+      say(excerpt(d.story, family === "large" ? 520 : 130), new Font("Georgia", family === "large" ? 14 : 13), fg, family === "large" ? 14 : 3)
+    }
+    if (d.total && family === "large") {
+      w.addSpacer(10)
+      const fill = Math.max(0, Math.min(1, d.readCount / d.total))
+      const img = new DrawContext(); img.size = new Size(300, 6); img.opaque = false; img.respectScreenScale = true
+      const round = (r, c) => { const p = new Path(); p.addRoundedRect(r, 3, 3); img.addPath(p); img.setFillColor(c); img.fillPath() }
+      round(new Rect(0, 0, 300, 6), new Color("#8a847a", 0.25))
+      if (fill > 0) round(new Rect(0, 0, Math.max(6, 300 * fill), 6), W.accent)
+      const bar = w.addImage(img.getImage()); bar.imageSize = new Size(300, 6); bar.resizable = true
+    }
+  }
+  w.addSpacer()
+  return w
+}
+
 // ---------- app ----------
 
 async function info(title, message) {
@@ -302,6 +397,10 @@ async function update() {
 
 async function main() {
   const settings = await loadSettings()
+  if (config.runsInWidget) {
+    Script.setWidget(buildWidget(await widgetData(settings), config.widgetFamily || "medium"))
+    return
+  }
   if (!settings.level) {
     const level = await chooseLevel()
     if (!level) return
@@ -309,25 +408,35 @@ async function main() {
     saveSettings(settings)
     return read(settings)
   }
+  const q = args.queryParameters || {}
+  if (q.story) return read(settings, q.story)
   const a = new Alert()
   a.title = `Story Reader ${VERSION}`
   a.message = `Level ${settings.level} · ${Object.keys(settings.read).length} stories read`
-  a.addAction("Read a story")
+  a.addAction("Read today's story")
   a.addAction("Change level")
+  a.addAction("Preview widget")
   a.addAction("Check for updates")
   a.addCancelAction("Close")
   const pick = await a.presentSheet()
-  if (pick === 0) await read(settings)
-  else if (pick === 1) {
+  if (pick === 0) {
+    const d = await widgetData(settings)
+    await read(settings, d.story ? d.story.id : null)
+  } else if (pick === 1) {
     const level = await chooseLevel()
     if (level) { settings.level = level; saveSettings(settings); await read(settings) }
-  } else if (pick === 2) await update()
+  } else if (pick === 2) await buildWidget(await widgetData(settings), "medium").presentMedium()
+  else if (pick === 3) await update()
 }
 
 try {
   await main()
 } catch (e) {
-  await info("Error", String(e && e.message ? e.message : e))
+  if (config.runsInWidget) {
+    const w = new ListWidget()
+    w.addText("Story Reader: " + (e.message || e)).font = Font.systemFont(12)
+    Script.setWidget(w)
+  } else await info("Error", String(e && e.message ? e.message : e))
 } finally {
   Script.complete()
 }

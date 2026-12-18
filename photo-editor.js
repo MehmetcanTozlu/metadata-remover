@@ -8,7 +8,7 @@
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.0.2"
+const VERSION = "1.1.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -63,7 +63,7 @@ input[type=range] { flex: 1; min-width: 0; accent-color: #0a84ff; }
   <div id="toast"></div>
 </div>
 <script>
-var MAX_SIDE = 4096;
+var MAX_SIDE = 2048;
 var COLORS = ['#ffffff', '#000000', '#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#bf5af2'];
 var HINTS = { pen: 'Draw with your finger', blur: 'Paint over what you want to blur', pix: 'Drag a box over what you want to hide', text: 'Tap where the text should go · drag to move it' };
 var c = document.getElementById('c'), ctx = c.getContext('2d');
@@ -72,10 +72,6 @@ var state = { color: '#ff3b30', size: 12, blur: 40, textSize: 48 };
 var cur = null, blurCache = null, pendingSave = null, saveWaiter = null, textAt = null, dragText = null;
 
 function $(id) { return document.getElementById(id); }
-
-var chunks = '';
-function addChunk(s) { chunks += s; }
-function initFromChunks(cb) { var d = chunks; chunks = ''; init(d, cb); }
 
 function init(b64, cb) {
   var img = new Image();
@@ -289,6 +285,9 @@ function waitForSave(cb) {
 }
 $('savePhotos').onclick = function () { requestSave('photos'); };
 $('saveFiles').onclick = function () { requestSave('files'); };
+var PHOTO = "__PHOTO__";
+window.onerror = function (m) { $('msg').style.display = 'block'; $('msg').textContent = 'Error: ' + m; };
+if (PHOTO.indexOf('__') !== 0) init(PHOTO);
 </script></body></html>`
 
 // ===== EDITOR HTML END =====
@@ -321,7 +320,7 @@ async function info(title, message) {
 }
 
 async function pickImage() {
-  const pick = await choose(`Photo Editor ${VERSION}`, "", ["Choose from Photos", "Latest screenshot", "Choose from Files", "Check for updates"])
+  const pick = await choose(`Photo Editor ${VERSION}`, "", ["Choose from Photos", "Latest screenshot", "Choose from Files", "Check for updates", "Preview widget"])
   try {
     if (pick === 0) return await Photos.fromLibrary()
     if (pick === 1) return await Photos.latestScreenshot()
@@ -330,6 +329,7 @@ async function pickImage() {
       return Image.fromFile(path)
     }
     if (pick === 3) { await update(); return null }
+    if (pick === 4) { await buildWidget("pick", "small").presentSmall(); return null }
   } catch (e) {
     return null // picker cancelled
   }
@@ -358,13 +358,12 @@ function fileName() {
 
 // ---------- editor ----------
 
-// The editor works on a copy of at most 4096 px / 16 MP (the canvas limit of
-// iOS web views); a normal 12 MP iPhone photo is edited at full size. The saved
-// photo is always the full-resolution original with the edits drawn on top.
-// Redrawing also applies the photo's orientation, so the copy is upright.
-const MAX_SIDE = 4096
-const MAX_PIXELS = 16000000
-const CHUNK = 256 * 1024
+// The editor shows a screen-sized working copy (at most 2048 px): full-size
+// canvases exceed the memory iOS gives a web view and stay blank. The saved
+// photo is always the full-resolution original; only the edited pixels are
+// drawn on top of it. Redrawing also applies the photo's orientation.
+const MAX_SIDE = 2048
+const MAX_PIXELS = 4200000
 
 function prepare(image) {
   const s = image.size
@@ -394,17 +393,11 @@ function compose(original, layerB64) {
 async function edit(image) {
   const b64 = Data.fromJPEG(prepare(image)).toBase64String()
   const wv = new WebView()
-  await wv.loadHTML(EDITOR_HTML)
+  // The photo is written into the page itself, so it is there as soon as the page opens.
+  await wv.loadHTML(EDITOR_HTML.replace('"__PHOTO__"', JSON.stringify(b64)))
 
   let open = true
   const closed = wv.present(true).then(() => { open = false })
-
-  // Send the photo in pieces: one huge string can be dropped silently.
-  for (let i = 0; i < b64.length && open; i += CHUNK) {
-    await wv.evaluateJavaScript(`addChunk(${JSON.stringify(b64.slice(i, i + CHUNK))})`)
-  }
-  const loaded = await Promise.race([wv.evaluateJavaScript("initFromChunks(completion)", true), closed.then(() => null)])
-  if (loaded && !loaded.ok) return
 
   while (open) {
     const result = await Promise.race([
@@ -428,8 +421,61 @@ async function edit(image) {
   }
 }
 
+
+// ---------- widget ----------
+// Widget parameter (long-press the widget → Edit Widget → Parameter):
+//   (empty)     tap → choose a photo
+//   latest      tap → edit your latest photo
+//   screenshot  tap → edit your latest screenshot
+
+function buildWidget(mode, family) {
+  const w = new ListWidget()
+  w.url = URLScheme.forRunningScript() + "?open=" + mode
+  const label = { latest: "Edit latest photo", screenshot: "Edit latest screenshot", pick: "Edit a photo" }[mode]
+  if (family && family.startsWith("accessory")) {
+    const t = w.addText(family === "accessoryInline" ? "✏️ " + label : "✏️")
+    t.centerAlignText()
+    if (family === "accessoryRectangular") { const s2 = w.addText(label); s2.font = Font.semiboldSystemFont(13) }
+    return w
+  }
+  const g = new LinearGradient()
+  g.colors = [new Color("#0a84ff"), new Color("#bf5af2")]
+  g.locations = [0, 1]
+  g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1)
+  w.backgroundGradient = g
+  w.setPadding(14, 14, 14, 14)
+  const icon = w.addImage(SFSymbol.named("pencil.tip.crop.circle").image)
+  icon.imageSize = new Size(34, 34); icon.tintColor = Color.white()
+  w.addSpacer()
+  const t = w.addText(label); t.font = Font.boldSystemFont(family === "small" ? 16 : 18); t.textColor = Color.white(); t.lineLimit = 2
+  if (family !== "small") {
+    const s2 = w.addText("Draw · Blur · Pixelate · Text"); s2.font = Font.systemFont(12); s2.textColor = new Color("#ffffff", 0.8)
+  }
+  return w
+}
+
+function widgetMode() {
+  const p = (args.widgetParameter || "").trim().toLowerCase()
+  return p === "latest" || p === "screenshot" ? p : "pick"
+}
+
+async function fromWidget(mode) {
+  try {
+    if (mode === "latest") return await Photos.latestPhoto()
+    if (mode === "screenshot") return await Photos.latestScreenshot()
+    return await Photos.fromLibrary()
+  } catch (e) {
+    return null // picker cancelled or no photo
+  }
+}
+
 async function main() {
-  const image = sharedImage() || (config.runsInApp ? await pickImage() : null)
+  if (config.runsInWidget) {
+    Script.setWidget(buildWidget(widgetMode(), config.widgetFamily || "small"))
+    return
+  }
+  const q = args.queryParameters || {}
+  const image = sharedImage() || (q.open ? await fromWidget(q.open) : null) || (config.runsInApp && !q.open ? await pickImage() : null)
   if (!image) {
     if (!config.runsInApp) await info("No photo found", "Share a photo to Photo Editor.")
     return
@@ -440,7 +486,11 @@ async function main() {
 try {
   await main()
 } catch (e) {
-  await info("Error", String(e && e.message ? e.message : e))
+  if (config.runsInWidget) {
+    const w = new ListWidget()
+    w.addText("Photo Editor: " + (e.message || e)).font = Font.systemFont(12)
+    Script.setWidget(w)
+  } else await info("Error", String(e && e.message ? e.message : e))
 } finally {
   Script.complete()
 }
