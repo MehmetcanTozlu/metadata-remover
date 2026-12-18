@@ -8,7 +8,7 @@
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.4.0"
+const VERSION = "1.5.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -375,7 +375,7 @@ async function info(title, message) {
 }
 
 async function pickImage() {
-  const pick = await choose(`Photo Editor ${VERSION}`, "", ["Choose from Photos", "Latest screenshot", "Choose from Files", "Check for updates", "Preview widget"])
+  const pick = await choose(`Photo Editor ${VERSION}`, "", ["Choose from Photos", "Latest screenshot", "Choose from Files", "Check for updates", "Preview widget", "Show last log"])
   try {
     if (pick === 0) return await Photos.fromLibrary()
     if (pick === 1) return await Photos.latestScreenshot()
@@ -385,6 +385,12 @@ async function pickImage() {
     }
     if (pick === 3) { await update(); return null }
     if (pick === 4) { await buildWidget("pick", "small").presentSmall(); return null }
+    if (pick === 5) {
+      const text = logFm.fileExists(logPath) ? logFm.readString(logPath) : "No log yet."
+      Pasteboard.copyString(text)
+      await info("Last log (copied)", text)
+      return null
+    }
   } catch (e) {
     return null // picker cancelled
   }
@@ -446,29 +452,46 @@ function compose(original, layerB64) {
 }
 
 const TIMEOUT = { timeout: true }
+const sleep = (ms) => new Promise((resolve) => Timer.schedule(ms, false, resolve))
+
+// Each run writes its steps to "Photo Editor log.txt" (Scriptable folder), so
+// a problem on the phone can be traced. "Show last log" in the menu shows it.
+const logFm = (() => { try { return FileManager.iCloud() } catch (e) { return FileManager.local() } })()
+const logPath = logFm.joinPath(logFm.documentsDirectory(), "Photo Editor log.txt")
+const logLines = []
+function log(step) {
+  logLines.push(`${new Date().toISOString().slice(11, 23)}  ${step}`)
+  try { logFm.writeString(logPath, `Photo Editor ${VERSION}\n` + logLines.join("\n")) } catch (e) {}
+}
 function within(ms, promise) {
   return Promise.race([promise, new Promise((resolve) => Timer.schedule(ms, false, () => resolve(TIMEOUT)))])
 }
 
 async function edit(image) {
-  // Open the small editor page first and put it on screen right away; the
-  // photo follows in pieces. (Waiting for a page that carries the photo can
-  // hang in Scriptable before anything is shown.)
-  const wv = new WebView()
-  await within(10000, wv.loadHTML(EDITOR_HTML.replace('"__VERSION__"', JSON.stringify(VERSION))))
-
-  let open = true
-  const closed = wv.present(true).then(() => { open = false })
-  const say = (text) => within(5000, wv.evaluateJavaScript(`showStatus(${JSON.stringify(text)})`)).catch(() => {})
-  const fail = async (text) => { await say(text); await closed }
-
-  await say(`Photo Editor ${VERSION} · preparing the photo…`)
+  log(`photo ${Math.round(image.size.width)}x${Math.round(image.size.height)}`)
   let b64
   try {
     b64 = Data.fromJPEG(prepare(image)).toBase64String()
+    log(`working copy ready, ${Math.round(b64.length * 0.75 / 1024)} KB`)
   } catch (e) {
-    return fail("Could not prepare the photo: " + (e.message || e))
+    log("prepare failed: " + (e.message || e))
+    return info("Could not prepare the photo", String(e.message || e))
   }
+
+  // Open the small editor page and put it on screen; the photo follows in pieces.
+  const wv = new WebView()
+  const lh = await within(10000, wv.loadHTML(EDITOR_HTML.replace('"__VERSION__"', JSON.stringify(VERSION))))
+  log(lh === TIMEOUT ? "page load timed out" : "page loaded")
+
+  // iOS ignores a new screen while the photo picker is still closing, which
+  // leaves a black screen; give it time to finish first.
+  await sleep(900)
+  let open = true
+  log("presenting editor")
+  const closed = wv.present(true).then(() => { open = false; log("editor closed") })
+  const say = (text) => within(5000, wv.evaluateJavaScript(`showStatus(${JSON.stringify(text)})`)).catch(() => {})
+  const fail = async (text) => { log(text); await say(text); await closed }
+  await say(`Photo Editor ${VERSION} · receiving photo…`)
 
   const CHUNK = 128 * 1024
   const parts = Math.ceil(b64.length / CHUNK)
@@ -478,9 +501,11 @@ async function edit(image) {
     if (i % 4 === 0) await say(`Photo Editor ${VERSION} · receiving photo ${Math.round(((i + 1) / parts) * 100)}%`)
   }
   if (!open) return
+  log(`sent ${parts} parts`)
 
   const loaded = await Promise.race([within(30000, wv.evaluateJavaScript("startWithChunks(completion)", true)), closed.then(() => null)])
   if (loaded === TIMEOUT) return fail("The photo did not open within 30 seconds.")
+  log("photo opened: " + JSON.stringify(loaded))
   if (!loaded || !loaded.ok) { await closed; return }
 
   while (open) {
@@ -559,11 +584,13 @@ async function main() {
     return
   }
   const q = args.queryParameters || {}
+  log("start" + (q.open ? " from widget: " + q.open : ""))
   const image = sharedImage() || (q.open ? await fromWidget(q.open) : null) || (config.runsInApp && !q.open ? await pickImage() : null)
   if (!image) {
     if (!config.runsInApp) await info("No photo found", "Share a photo to Photo Editor.")
     return
   }
+  log("photo chosen" + (config.runsInApp ? "" : " (share sheet)"))
   await edit(image)
 }
 
