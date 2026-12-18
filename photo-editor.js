@@ -8,7 +8,7 @@
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.1.0"
+const VERSION = "1.2.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -49,7 +49,7 @@ input[type=range] { flex: 1; min-width: 0; accent-color: #0a84ff; }
     <div style="display:flex; gap:8px"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
     <div style="display:flex; gap:8px"><button id="saveFiles">Files</button><button id="savePhotos" class="primary">Save</button></div>
   </div>
-  <div id="stage"><div id="msg" style="color:#aaa">Loading photo…</div><canvas id="c"></canvas><div id="sel"></div><div id="hint"></div></div>
+  <div id="stage"><div id="msg" style="color:#aaa">Loading photo…</div><canvas id="c" style="display:none"></canvas><div id="sel"></div><div id="hint"></div></div>
   <div class="bar bottom">
     <div class="bar opts" id="opts"></div>
     <div class="bar tools">
@@ -73,20 +73,60 @@ var cur = null, blurCache = null, pendingSave = null, saveWaiter = null, textAt 
 
 function $(id) { return document.getElementById(id); }
 
+function status(t) { var m = $('msg'); m.style.display = 'block'; m.textContent = t; }
+
+// Decode the photo: first as a Blob (light on memory), then as a data URL.
+function decode(b64, done, fail) {
+  var urls = [];
+  try {
+    var bin = atob(b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    urls.push(URL.createObjectURL(new Blob([u], { type: 'image/jpeg' })));
+  } catch (e) {}
+  urls.push('data:image/jpeg;base64,' + b64);
+  (function next() {
+    var url = urls.shift();
+    if (!url) return fail();
+    var img = new Image();
+    img.onload = function () { done(img); };
+    img.onerror = next;
+    img.src = url;
+  })();
+}
+
+// Draw the photo on the canvas. If iOS gives the canvas too little memory it
+// stays empty, so check a pixel and retry smaller.
+function setup(img, sizes) {
+  var side = sizes.shift();
+  if (!side) return false;
+  var s = Math.min(1, side / Math.max(img.width, img.height));
+  c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+  base = document.createElement('canvas'); base.width = c.width; base.height = c.height;
+  var g = base.getContext('2d');
+  if (g) g.drawImage(img, 0, 0, c.width, c.height);
+  var ok = false;
+  try { ok = !!g && g.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data[3] === 255; } catch (e) {}
+  if (!ok) { base.width = base.height = 1; return setup(img, sizes); }
+  return true;
+}
+
 function init(b64, cb) {
-  var img = new Image();
-  img.onerror = function () { $('msg').textContent = 'Could not open this photo.'; if (cb) cb({ ok: false }); };
-  img.onload = function () {
-    $('msg').style.display = 'none';
-    var s = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
-    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-    base = document.createElement('canvas'); base.width = c.width; base.height = c.height;
-    base.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  var kb = Math.round(b64.length * 0.75 / 1024);
+  status('Photo Editor ' + VERSION + ' · opening photo (' + kb + ' KB)…');
+  var slow = setTimeout(function () { status('Still opening the photo (' + kb + ' KB)… If this stays, close and send this screen to the developer.'); }, 8000);
+  decode(b64, function (img) {
+    clearTimeout(slow);
+    status('Drawing ' + img.width + '×' + img.height + '…');
+    if (!setup(img, [MAX_SIDE, 1600, 1200, 800])) { status('Could not draw the photo (' + img.width + '×' + img.height + '): the web view ran out of memory.'); if (cb) cb({ ok: false }); return; }
+    $('msg').style.display = 'none'; c.style.display = '';
     state.textSize = Math.round(c.width / 14);
     render(); setTool('pen');
     if (cb) cb({ ok: true, width: c.width, height: c.height });
-  };
-  img.src = b64.indexOf('data:') === 0 ? b64 : 'data:image/jpeg;base64,' + b64;
+  }, function () {
+    clearTimeout(slow);
+    status('Could not decode this photo (' + kb + ' KB).');
+    if (cb) cb({ ok: false });
+  });
 }
 
 function scale() { return c.width / c.getBoundingClientRect().width; }
@@ -285,9 +325,19 @@ function waitForSave(cb) {
 }
 $('savePhotos').onclick = function () { requestSave('photos'); };
 $('saveFiles').onclick = function () { requestSave('files'); };
-var PHOTO = "__PHOTO__";
-window.onerror = function (m) { $('msg').style.display = 'block'; $('msg').textContent = 'Error: ' + m; };
-if (PHOTO.indexOf('__') !== 0) init(PHOTO);
+var PHOTO = "__PHOTO__", VERSION = "__VERSION__";
+window.onerror = function (m, src, line) { status('Error: ' + m + ' (line ' + line + ')'); };
+// Started by Scriptable once the editor is on screen (iOS may pause a web view
+// that is not visible yet); the timer is a backup if that call never arrives.
+var started = false, result = null, waiting = [];
+function start(cb) {
+  if (cb) { if (result) cb(result); else waiting.push(cb); }
+  if (started || PHOTO.indexOf('__') === 0) return;
+  started = true;
+  init(PHOTO, function (r) { result = r; PHOTO = ''; waiting.splice(0).forEach(function (f) { f(r); }); });
+}
+status('Photo Editor ' + VERSION + ' · starting…');
+setTimeout(function () { start(); }, 1500);
 </script></body></html>`
 
 // ===== EDITOR HTML END =====
@@ -394,10 +444,13 @@ async function edit(image) {
   const b64 = Data.fromJPEG(prepare(image)).toBase64String()
   const wv = new WebView()
   // The photo is written into the page itself, so it is there as soon as the page opens.
-  await wv.loadHTML(EDITOR_HTML.replace('"__PHOTO__"', JSON.stringify(b64)))
+  await wv.loadHTML(EDITOR_HTML.replace('"__VERSION__"', JSON.stringify(VERSION)).replace('"__PHOTO__"', () => JSON.stringify(b64)))
 
   let open = true
   const closed = wv.present(true).then(() => { open = false })
+  // Decode the photo only now that the editor is visible.
+  const loaded = await Promise.race([wv.evaluateJavaScript("start(completion)", true), closed.then(() => null)])
+  if (!loaded || !loaded.ok) { await closed; return }
 
   while (open) {
     const result = await Promise.race([
