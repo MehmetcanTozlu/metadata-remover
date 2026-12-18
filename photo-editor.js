@@ -5,9 +5,10 @@
 // Photo Editor
 // Opens a photo in a full-screen editor: draw, blur with a brush, pixelate an
 // area (best for hiding faces, plates, names), add text, undo/redo, then save
-// to Photos or Files. Saved copies contain no metadata.
+// to Photos or Files. Saved copies keep the photo's full resolution and contain
+// no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.0.0"
+const VERSION = "1.0.2"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -48,7 +49,7 @@ input[type=range] { flex: 1; min-width: 0; accent-color: #0a84ff; }
     <div style="display:flex; gap:8px"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
     <div style="display:flex; gap:8px"><button id="saveFiles">Files</button><button id="savePhotos" class="primary">Save</button></div>
   </div>
-  <div id="stage"><canvas id="c"></canvas><div id="sel"></div><div id="hint"></div></div>
+  <div id="stage"><div id="msg" style="color:#aaa">Loading photo…</div><canvas id="c"></canvas><div id="sel"></div><div id="hint"></div></div>
   <div class="bar bottom">
     <div class="bar opts" id="opts"></div>
     <div class="bar tools">
@@ -72,15 +73,22 @@ var cur = null, blurCache = null, pendingSave = null, saveWaiter = null, textAt 
 
 function $(id) { return document.getElementById(id); }
 
-function init(b64) {
+var chunks = '';
+function addChunk(s) { chunks += s; }
+function initFromChunks(cb) { var d = chunks; chunks = ''; init(d, cb); }
+
+function init(b64, cb) {
   var img = new Image();
+  img.onerror = function () { $('msg').textContent = 'Could not open this photo.'; if (cb) cb({ ok: false }); };
   img.onload = function () {
+    $('msg').style.display = 'none';
     var s = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
     c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
     base = document.createElement('canvas'); base.width = c.width; base.height = c.height;
     base.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     state.textSize = Math.round(c.width / 14);
     render(); setTool('pen');
+    if (cb) cb({ ok: true, width: c.width, height: c.height });
   };
   img.src = b64.indexOf('data:') === 0 ? b64 : 'data:image/jpeg;base64,' + b64;
 }
@@ -255,10 +263,24 @@ $('redo').onclick = function () { if (redoStack.length) { ops.push(redoStack.pop
 
 // ---- saving (Scriptable waits on waitForSave) ----
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = 'none'; }, 1600); }
+// Only the pixels your edits changed, on a transparent layer. Scriptable draws
+// this layer onto the full-resolution original, so untouched pixels stay exact.
+function editLayer() {
+  render();
+  var w = c.width, h = c.height;
+  var cur = ctx.getImageData(0, 0, w, h), orig = base.getContext('2d').getImageData(0, 0, w, h);
+  var d = cur.data, e = orig.data, changed = false;
+  for (var i = 0; i < d.length; i += 4) {
+    if (d[i] === e[i] && d[i + 1] === e[i + 1] && d[i + 2] === e[i + 2]) d[i + 3] = 0; else changed = true;
+  }
+  if (!changed) return '';
+  var o = document.createElement('canvas'); o.width = w; o.height = h;
+  o.getContext('2d').putImageData(cur, 0, 0);
+  return o.toDataURL('image/png').split(',')[1];
+}
 function requestSave(target) {
   if (!base) return;
-  var data = c.toDataURL('image/jpeg', 0.92).split(',')[1];
-  var r = { target: target, data: data };
+  var r = { target: target, layer: editLayer() };
   if (saveWaiter) { var w = saveWaiter; saveWaiter = null; w(r); } else pendingSave = r;
   toast('Saving…');
 }
@@ -336,13 +358,53 @@ function fileName() {
 
 // ---------- editor ----------
 
+// The editor works on a copy of at most 4096 px / 16 MP (the canvas limit of
+// iOS web views); a normal 12 MP iPhone photo is edited at full size. The saved
+// photo is always the full-resolution original with the edits drawn on top.
+// Redrawing also applies the photo's orientation, so the copy is upright.
+const MAX_SIDE = 4096
+const MAX_PIXELS = 16000000
+const CHUNK = 256 * 1024
+
+function prepare(image) {
+  const s = image.size
+  const k = Math.min(1, MAX_SIDE / Math.max(s.width, s.height), Math.sqrt(MAX_PIXELS / (s.width * s.height)))
+  const ctx = new DrawContext()
+  ctx.respectScreenScale = false
+  ctx.opaque = true
+  ctx.size = new Size(Math.max(1, Math.round(s.width * k)), Math.max(1, Math.round(s.height * k)))
+  ctx.drawImageInRect(image, new Rect(0, 0, ctx.size.width, ctx.size.height))
+  return ctx.getImage()
+}
+
+function compose(original, layerB64) {
+  if (!layerB64) return original
+  const layer = Image.fromData(Data.fromBase64String(layerB64))
+  const s = original.size
+  const ctx = new DrawContext()
+  ctx.respectScreenScale = false
+  ctx.opaque = true
+  ctx.size = new Size(s.width, s.height)
+  const r = new Rect(0, 0, s.width, s.height)
+  ctx.drawImageInRect(original, r)
+  ctx.drawImageInRect(layer, r)
+  return ctx.getImage()
+}
+
 async function edit(image) {
+  const b64 = Data.fromJPEG(prepare(image)).toBase64String()
   const wv = new WebView()
   await wv.loadHTML(EDITOR_HTML)
-  await wv.evaluateJavaScript(`init(${JSON.stringify(Data.fromJPEG(image).toBase64String())})`)
 
   let open = true
   const closed = wv.present(true).then(() => { open = false })
+
+  // Send the photo in pieces: one huge string can be dropped silently.
+  for (let i = 0; i < b64.length && open; i += CHUNK) {
+    await wv.evaluateJavaScript(`addChunk(${JSON.stringify(b64.slice(i, i + CHUNK))})`)
+  }
+  const loaded = await Promise.race([wv.evaluateJavaScript("initFromChunks(completion)", true), closed.then(() => null)])
+  if (loaded && !loaded.ok) return
 
   while (open) {
     const result = await Promise.race([
@@ -351,7 +413,7 @@ async function edit(image) {
     ])
     if (!result || !open) break
     try {
-      const img = Image.fromData(Data.fromBase64String(result.data))
+      const img = compose(image, result.layer)
       if (result.target === "photos") {
         await Photos.save(img)
         await wv.evaluateJavaScript("toast('Saved to Photos ✓')")

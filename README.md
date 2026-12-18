@@ -1,4 +1,4 @@
-# iPhone Privacy, News & Market Scripts
+# iPhone Privacy, Reading & Market Scripts
 
 A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) scripts for iPhone:
 
@@ -11,6 +11,7 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `market-widget.js` | Home Screen widget: exchange rates, gold/silver/platinum/palladium and fuel prices for your district in Turkey. |
 | `news-reader.js` | Latest news for categories you choose, only from hand-picked quality sources. Reader view and widget. |
 | `photo-editor.js` | Full-screen photo editor: draw, blur, pixelate, add text, then save to Photos or Files. |
+| `story-reader.js` | English short stories for your level (A1–C2), 5–10 minutes each. Tap a word for its meaning; mark stories as read. |
 
 Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
 
@@ -29,6 +30,7 @@ Everything runs on the device. The photo tools never upload anything; the widget
      ["market-widget.js", "Market Widget"],
      ["news-reader.js", "News Reader"],
      ["photo-editor.js", "Photo Editor"],
+     ["story-reader.js", "Story Reader"],
    ]
    const fm = FileManager.iCloud()
    for (const [file, name] of scripts) {
@@ -125,7 +127,32 @@ Share a photo → **Run Script** → **Photo Editor**, or run it in Scriptable a
 | **Pixelate** | Drag a box; turns the area into large blocks. Best for faces, plates and names (blur can sometimes be partly reversed, pixelation this coarse cannot) |
 | **Text** | Tap where the text goes, type, tap *Add*. Drag the text to move it; change color and size while it is selected |
 
-**Undo / Redo** at the top left. **Save** stores a copy in Photos, **Files** lets you pick a folder. You can save several times while editing; close the editor with Scriptable's *Close* button. Saved copies contain no metadata. Very large photos are scaled to at most 4096 px on the long side while editing.
+**Undo / Redo** at the top left. **Save** stores a copy in Photos, **Files** lets you pick a folder. You can save several times while editing; close the editor with Scriptable's *Close* button. **Full quality:** the saved photo is the original at full resolution; only the pixels you edited are changed, every other pixel stays exactly as it was. A normal 12 MP iPhone photo is also edited at full size. Larger photos (24/48 MP) are edited on a 16 MP working copy (the limit of iOS web views); your edits are then scaled onto the full-resolution original, so the photo itself keeps all its detail. Saved copies contain no metadata.
+
+## Story Reader
+
+Run **Story Reader** in Scriptable. The first time, choose your level (A1–C2); you can switch level any time with the buttons at the top of the reader.
+
+- Every story takes about **5–10 minutes** to read at its level.
+- **✓ Read** marks the story as read: it will never be shown again and the next unread story opens. **Skip** shows another story without marking it.
+- **Tap any word** to see its meaning, pronunciation and examples, plus a translation (Turkish by default; change `TRANSLATE_TO` at the top of the script, or set it to `""` for English definitions only).
+- **A− / A+** change the text size. Your level, text size and read stories are saved in iCloud Drive → Scriptable → `Story Reader settings.json`.
+- When you finish every story of a level, you can move to the next level or read the level again.
+
+**Where the stories come from:** 201 public-domain stories from Project Gutenberg: children's readers and fables (Baldwin, Aesop for Children, Sara Cone Bryant, Beatrix Potter), fairy tales and myths (Grimm, Andersen, Perrault, Lang, Kipling) and classic short stories (O. Henry, Saki, Kate Chopin, Jack London, Joyce, Chekhov, Hawthorne, Poe, Gilman).
+
+| Level | Stories | Mostly |
+|---|---|---|
+| A1 | 36 | simple retold history stories and fables |
+| A2 | 37 | fables, folk tales, simple fairy tales |
+| B1 | 28 | fairy tales and fables |
+| B2 | 22 | fairy tales, myths, first short stories |
+| C1 | 29 | Saki, O. Henry, Kipling, myths |
+| C2 | 49 | Saki, Poe, Hawthorne, O. Henry, Joyce |
+
+Levels are estimated from sentence length, word length and how rare the words are (`tools/build-stories.py`), so they are approximate. A1 and A2 use the simplest classic texts available, written for children; they are easier than the other levels but not modern graded readers. Stories are downloaded per level from this repository and kept on the phone for offline reading.
+
+To rebuild the library (e.g. after adding books to `BOOKS` in the build script): `python3 tools/build-stories.py`, then upload the `stories/` folder.
 
 ## Market Widget
 
