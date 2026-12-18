@@ -8,7 +8,7 @@
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.5.1"
+const VERSION = "1.6.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -16,17 +16,19 @@ const UPDATE_URL =
 // ===== EDITOR HTML START =====
 
 const EDITOR_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 15px -apple-system, system-ui, sans-serif; overflow: hidden; touch-action: none; }
-#app { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top); }
+html, body { margin: 0; background: #111; color: #fff; font: 15px -apple-system, system-ui, sans-serif; }
+/* Pinned to the screen instead of depending on the page height: the page is
+   loaded before it is on screen, when its height can still be zero. */
+#app { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); touch-action: none; }
 .bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
 .top { justify-content: space-between; }
 button { font: inherit; color: #fff; background: #2c2c2e; border: 0; border-radius: 10px; padding: 9px 12px; }
 button:disabled { opacity: .35; }
 button.primary { background: #0a84ff; font-weight: 600; }
-#stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+#stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
 canvas { max-width: 100%; max-height: 100%; touch-action: none; }
 #sel { position: absolute; border: 2px dashed #fff; background: rgba(255,255,255,.12); display: none; pointer-events: none; }
 .tools { justify-content: space-around; }
@@ -335,6 +337,12 @@ var chunks = [];
 function addChunk(s) { chunks.push(s); }
 function startWithChunks(cb) { if (!PHOTO) { PHOTO = chunks.join(''); chunks = []; } start(cb); }
 function hasPhoto() { return !!PHOTO; }
+function layoutInfo() {
+  var r = function (el) { var b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+  return { win: [innerWidth, innerHeight], dpr: devicePixelRatio, scale: window.visualViewport ? visualViewport.scale : null, app: r($('app')), stage: r($('stage')), canvas: r(c), canvasPx: [c.width, c.height] };
+}
+function relayout() { var a = $('app'); a.style.display = 'none'; void a.offsetHeight; a.style.display = ''; return layoutInfo(); }
+window.addEventListener('resize', function () { relayout(); });
 function start(cb) {
   if (cb) { if (result) cb(result); else waiting.push(cb); }
   if (started || !PHOTO) return;
@@ -500,6 +508,9 @@ async function edit(image) {
   const say = (text) => within(5000, wv.evaluateJavaScript(`showStatus(${JSON.stringify(text)})`)).catch(() => {})
   const fail = async (text) => { log(text); await say(text); await closed }
   await say(`Photo Editor ${VERSION} · receiving photo…`)
+  // Let the editor finish appearing before the photo arrives.
+  await sleep(1500)
+  try { log("layout before photo: " + JSON.stringify(await within(5000, wv.evaluateJavaScript("relayout()")))) } catch (e) { log("layout: " + e) }
 
   const CHUNK = 128 * 1024
   const parts = Math.ceil(b64.length / CHUNK)
@@ -514,6 +525,7 @@ async function edit(image) {
   const loaded = await Promise.race([within(30000, wv.evaluateJavaScript("startWithChunks(completion)", true)), closed.then(() => null)])
   if (loaded === TIMEOUT) return fail("The photo did not open within 30 seconds.")
   log("photo opened: " + JSON.stringify(loaded))
+  try { log("layout after photo: " + JSON.stringify(await within(5000, wv.evaluateJavaScript("relayout()")))) } catch (e) { log("layout: " + e) }
   if (!loaded || !loaded.ok) { await closed; return }
 
   while (open) {
