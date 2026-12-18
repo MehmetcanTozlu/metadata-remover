@@ -8,7 +8,7 @@
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.5.0"
+const VERSION = "1.5.1"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -376,6 +376,7 @@ async function info(title, message) {
 
 async function pickImage() {
   const pick = await choose(`Photo Editor ${VERSION}`, "", ["Choose from Photos", "Latest screenshot", "Choose from Files", "Check for updates", "Preview widget", "Show last log"])
+  log("menu choice " + pick)
   try {
     if (pick === 0) return await Photos.fromLibrary()
     if (pick === 1) return await Photos.latestScreenshot()
@@ -392,6 +393,7 @@ async function pickImage() {
       return null
     }
   } catch (e) {
+    log("picker: " + (e.message || e))
     return null // picker cancelled
   }
   return null
@@ -458,10 +460,16 @@ const sleep = (ms) => new Promise((resolve) => Timer.schedule(ms, false, resolve
 // a problem on the phone can be traced. "Show last log" in the menu shows it.
 const logFm = (() => { try { return FileManager.iCloud() } catch (e) { return FileManager.local() } })()
 const logPath = logFm.joinPath(logFm.documentsDirectory(), "Photo Editor log.txt")
-const logLines = []
+// Runs are appended (the last 80 lines are kept), so opening the menu to read
+// the log does not erase the run that failed.
+let logStarted = false
 function log(step) {
-  logLines.push(`${new Date().toISOString().slice(11, 23)}  ${step}`)
-  try { logFm.writeString(logPath, `Photo Editor ${VERSION}\n` + logLines.join("\n")) } catch (e) {}
+  try {
+    let old = logFm.fileExists(logPath) ? logFm.readString(logPath).split("\n") : []
+    if (!logStarted) { old.push("", `--- run ${new Date().toLocaleString()} · Photo Editor ${VERSION}`); logStarted = true }
+    old.push(`${new Date().toISOString().slice(11, 23)}  ${step}`)
+    logFm.writeString(logPath, old.slice(-80).join("\n"))
+  } catch (e) {}
 }
 function within(ms, promise) {
   return Promise.race([promise, new Promise((resolve) => Timer.schedule(ms, false, () => resolve(TIMEOUT)))])
