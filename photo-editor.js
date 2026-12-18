@@ -8,7 +8,7 @@
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.2.0"
+const VERSION = "1.3.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -62,6 +62,7 @@ input[type=range] { flex: 1; min-width: 0; accent-color: #0a84ff; }
   <div id="textbox"><textarea id="txt" placeholder="Type text…"></textarea><button id="txtAdd" class="primary">Add</button></div>
   <div id="toast"></div>
 </div>
+<script src="photo.js"></script>
 <script>
 var MAX_SIDE = 2048;
 var COLORS = ['#ffffff', '#000000', '#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#bf5af2'];
@@ -325,18 +326,23 @@ function waitForSave(cb) {
 }
 $('savePhotos').onclick = function () { requestSave('photos'); };
 $('saveFiles').onclick = function () { requestSave('files'); };
-var PHOTO = "__PHOTO__", VERSION = "__VERSION__";
+var PHOTO = window.PHOTO_DATA || '', VERSION = "__VERSION__";
 window.onerror = function (m, src, line) { status('Error: ' + m + ' (line ' + line + ')'); };
 // Started by Scriptable once the editor is on screen (iOS may pause a web view
 // that is not visible yet); the timer is a backup if that call never arrives.
 var started = false, result = null, waiting = [];
+// If photo.js could not be read, Scriptable sends the photo in pieces instead.
+var chunks = [];
+function addChunk(s) { chunks.push(s); }
+function startWithChunks(cb) { if (!PHOTO) { PHOTO = chunks.join(''); chunks = []; } start(cb); }
+function hasPhoto() { return !!PHOTO; }
 function start(cb) {
   if (cb) { if (result) cb(result); else waiting.push(cb); }
-  if (started || PHOTO.indexOf('__') === 0) return;
+  if (started || !PHOTO) return;
   started = true;
   init(PHOTO, function (r) { result = r; PHOTO = ''; waiting.splice(0).forEach(function (f) { f(r); }); });
 }
-status('Photo Editor ' + VERSION + ' · starting…');
+status('Photo Editor ' + VERSION + ' · starting… ' + (PHOTO ? '' : '(waiting for the photo)'));
 setTimeout(function () { start(); }, 1500);
 </script></body></html>`
 
@@ -442,15 +448,36 @@ function compose(original, layerB64) {
 
 async function edit(image) {
   const b64 = Data.fromJPEG(prepare(image)).toBase64String()
+  const html = EDITOR_HTML.replace('"__VERSION__"', JSON.stringify(VERSION))
+
+  // The page and the photo are written as files in Scriptable's own folder and
+  // the page is opened from there: a page with a large photo inside it can stay
+  // blank in Scriptable's web view.
+  const fm = FileManager.local()
+  const dir = fm.joinPath(fm.documentsDirectory(), "Photo Editor (temp)")
+  if (!fm.fileExists(dir)) fm.createDirectory(dir, true)
+  const pagePath = fm.joinPath(dir, "index.html")
+  fm.writeString(pagePath, html)
+  fm.writeString(fm.joinPath(dir, "photo.js"), "var PHOTO_DATA = " + JSON.stringify(b64) + ";")
+
   const wv = new WebView()
-  // The photo is written into the page itself, so it is there as soon as the page opens.
-  await wv.loadHTML(EDITOR_HTML.replace('"__VERSION__"', JSON.stringify(VERSION)).replace('"__PHOTO__"', () => JSON.stringify(b64)))
+  try { await wv.loadFile(pagePath) } catch (e) { await wv.loadHTML(html) }
 
   let open = true
   const closed = wv.present(true).then(() => { open = false })
-  // Decode the photo only now that the editor is visible.
-  const loaded = await Promise.race([wv.evaluateJavaScript("start(completion)", true), closed.then(() => null)])
-  if (!loaded || !loaded.ok) { await closed; return }
+  try {
+    // Backup: if the page could not read photo.js, send the photo in pieces.
+    if (!(await wv.evaluateJavaScript("hasPhoto()"))) {
+      for (let i = 0; i < b64.length && open; i += 256 * 1024) {
+        await wv.evaluateJavaScript(`addChunk(${JSON.stringify(b64.slice(i, i + 256 * 1024))})`)
+      }
+    }
+    // Decode the photo only now that the editor is visible.
+    const loaded = await Promise.race([wv.evaluateJavaScript("startWithChunks(completion)", true), closed.then(() => null)])
+    if (!loaded || !loaded.ok) { await closed; return }
+  } finally {
+    try { fm.remove(dir) } catch (e) {}
+  }
 
   while (open) {
     const result = await Promise.race([

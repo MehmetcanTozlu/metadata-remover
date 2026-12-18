@@ -129,7 +129,7 @@ Share a photo → **Run Script** → **Photo Editor**, or run it in Scriptable a
 
 **Undo / Redo** at the top left. **Save** stores a copy in Photos, **Files** lets you pick a folder. You can save several times while editing; close the editor with Scriptable's *Close* button. **Full quality:** the saved photo is the original at full resolution; only the pixels you edited are changed, every other pixel stays exactly as it was. While you edit, the screen shows a working copy of at most 2048 px, or smaller if the web view is short on memory (full-size canvases use more memory than iOS gives Scriptable's web view); when you save, your edits are scaled onto the full-resolution original, so the photo itself keeps all its detail. Saved copies contain no metadata.
 
-If the photo does not appear, the editor shows what it is doing (version, photo size, step); send a screenshot of that screen when reporting the problem.
+While the editor is open it keeps a temporary copy of the page and the working photo in Scriptable's local folder (`Photo Editor (temp)`); it is deleted as soon as the photo has loaded. If the photo does not appear, the editor shows what it is doing (version, photo size, step); send a screenshot of that screen when reporting the problem.
 
 **Widget:** add a Scriptable widget with *Script: Photo Editor* (steps under [Adding the widget](#adding-the-widget)). Tapping it opens the editor. The widget parameter sets what it opens:
 
