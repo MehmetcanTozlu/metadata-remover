@@ -1,4 +1,4 @@
-# iPhone Privacy & Market Scripts
+# iPhone Privacy, News & Market Scripts
 
 A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) scripts for iPhone:
 
@@ -9,8 +9,10 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `screenshot-cleaner.js` | Crops the status bar (time, battery, carrier, notification icons) and home bar from screenshots and strips metadata. |
 | `link-cleaner.js` | Removes tracking parameters from links, unwraps redirect links and expands short links. |
 | `market-widget.js` | Home Screen widget: exchange rates, gold/silver/platinum/palladium and fuel prices for your district in Turkey. |
+| `news-reader.js` | Latest news for categories you choose, only from hand-picked quality sources. Reader view and widget. |
+| `photo-editor.js` | Full-screen photo editor: draw, blur, pixelate, add text, then save to Photos or Files. |
 
-Everything runs on the device. The photo tools never upload anything; the widget and the short-link expander only fetch public data.
+Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
 
 ## Installation
 
@@ -25,6 +27,8 @@ Everything runs on the device. The photo tools never upload anything; the widget
      ["screenshot-cleaner.js", "Screenshot Cleaner"],
      ["link-cleaner.js", "Link Cleaner"],
      ["market-widget.js", "Market Widget"],
+     ["news-reader.js", "News Reader"],
+     ["photo-editor.js", "Photo Editor"],
    ]
    const fm = FileManager.iCloud()
    for (const [file, name] of scripts) {
@@ -35,7 +39,7 @@ Everything runs on the device. The photo tools never upload anything; the widget
 
    The scripts appear in the list. You can delete the installer script afterwards.
 3. Share sheet settings: open each script, tap the **⚙︎ / ⓘ** (Script Settings) icon at the bottom and under **Share Sheet Inputs** enable:
-   - Metadata Remover, Metadata Viewer, Screenshot Cleaner: **Images** and **File URLs**
+   - Metadata Remover, Metadata Viewer, Screenshot Cleaner, Photo Editor: **Images** and **File URLs**
    - Link Cleaner: **URLs** and **Text**
 4. Allow Scriptable to access Photos (and Location, for the widget's fuel prices) when asked.
 
@@ -78,6 +82,50 @@ The cleaned link is copied to the clipboard. It removes:
 Redirect links (`google.com/url`, `l.facebook.com`, `l.instagram.com`, YouTube redirects, …) are unwrapped. Short links (`t.co`, `bit.ly`, `amzn.to`, `vm.tiktok.com`, …) are expanded first; this contacts the short-link service once. Set `EXPAND_SHORT_LINKS = false` at the top of the script to turn that off.
 
 It also works in the Shortcuts app with the "Run Script" action; the cleaned text is returned as output.
+
+## News Reader
+
+Run **News Reader** in Scriptable → *Read news*. Articles from all your categories are listed newest first; tap a category chip to filter, tap an article to open it in reader view.
+
+**Only hand-picked sources.** Each category is fed by a short list of quality publications, not by a news aggregator:
+
+| Category | Sources |
+|---|---|
+| `ai` | AI Weekly, MIT Technology Review (AI), Import AI, Google DeepMind, OpenAI, Hugging Face, Simon Willison |
+| `technology` | Ars Technica, The Verge, MIT Technology Review, IEEE Spectrum, Wired, Hacker News (300+ points) |
+| `programming` | Hacker News (200+ points), Lobsters, The Pragmatic Engineer, GitHub Blog, Martin Fowler |
+| `python` | Python Insider, Real Python, PyCoder's Weekly, Python Software Foundation, Hacker News "python" (50+ points) |
+| `nature` | Nature, Quanta Magazine, NASA Earth Observatory, Mongabay, BBC Science & Environment |
+| `animals` | Mongabay, ScienceDaily (Animals, Endangered Animals), Smithsonian Science & Nature |
+| `science` | Quanta Magazine, Nature, ScienceDaily |
+| `space` | NASA, SpaceNews |
+| `security` | Krebs on Security, Schneier on Security, The Hacker News |
+
+The first six are set up by default. Articles older than 7 days are hidden, duplicates are removed and each source shows at most 6 articles, so one busy site doesn't drown the others.
+
+**Your own categories and sources:** *Manage categories* →
+
+- **+ Add category**: type a built-in name (aliases like `animal`, `tech`, `ml`, `coding` work too) or any other name.
+- Open a category → **Add a website**: paste a site address (e.g. `aiweekly.co`); its RSS/Atom feed is found automatically.
+- **Add a Hacker News keyword**: e.g. `rust`; only stories with 100+ points are shown.
+- **Remove a source**, **Delete this category**, **Reset to defaults**.
+
+Your categories are saved in iCloud Drive → Scriptable → `News Reader settings.json`.
+
+**Widget:** add a Scriptable widget (see *Adding the widget* below), choose **News Reader** as the script and type a category name as the parameter (e.g. `ai`), or leave it empty for all categories. In medium and large widgets each headline opens its article; tapping elsewhere opens the reader on that category.
+
+## Photo Editor
+
+Share a photo → **Run Script** → **Photo Editor**, or run it in Scriptable and choose a photo, the latest screenshot or a file.
+
+| Tool | Use |
+|---|---|
+| **Draw** | Freehand pen, 7 colors, adjustable width |
+| **Blur** | Paint over an area to blur it |
+| **Pixelate** | Drag a box; turns the area into large blocks. Best for faces, plates and names (blur can sometimes be partly reversed, pixelation this coarse cannot) |
+| **Text** | Tap where the text goes, type, tap *Add*. Drag the text to move it; change color and size while it is selected |
+
+**Undo / Redo** at the top left. **Save** stores a copy in Photos, **Files** lets you pick a folder. You can save several times while editing; close the editor with Scriptable's *Close* button. Saved copies contain no metadata. Very large photos are scaled to at most 4096 px on the long side while editing.
 
 ## Market Widget
 
@@ -129,5 +177,6 @@ When you push a new version of a script to GitHub, bump its `VERSION` value. On 
 - **Metadata Remover output is always JPEG.** HEIC and PNG files are converted to JPEG.
 - iOS gives copies saved to Photos a **new date added** in its own library. If you open a cleaned copy from Photos in Metadata Viewer, iOS may report that save date; it is not the original capture date.
 - A few technical fields may remain after clean-up (orientation, color space, pixel size). They are not personal data.
+- News feeds and market data come from public endpoints that can change. If a feed stops working, News Reader keeps showing its last downloaded articles; remove or replace the source under *Manage categories*.
 - Market data comes from unofficial public endpoints (Yahoo Finance, Opet). If one changes, the widget shows the last cached prices and "some prices offline" until the script is updated. Metal prices are based on futures and can differ slightly from jewelers' prices.
 - iOS share extensions have a memory limit. Sending many high-resolution photos at once may close the extension; send them in smaller batches.

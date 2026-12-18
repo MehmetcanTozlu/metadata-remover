@@ -1,0 +1,384 @@
+// Variables used by Scriptable.
+// These must be at the very top of the file. Do not edit.
+// icon-color: pink; icon-glyph: paint-brush;
+
+// Photo Editor
+// Opens a photo in a full-screen editor: draw, blur with a brush, pixelate an
+// area (best for hiding faces, plates, names), add text, undo/redo, then save
+// to Photos or Files. Saved copies contain no metadata.
+
+const VERSION = "1.0.0"
+
+const UPDATE_URL =
+  "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
+
+// ===== EDITOR HTML START =====
+
+const EDITOR_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 15px -apple-system, system-ui, sans-serif; overflow: hidden; touch-action: none; }
+#app { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top); }
+.bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.top { justify-content: space-between; }
+button { font: inherit; color: #fff; background: #2c2c2e; border: 0; border-radius: 10px; padding: 9px 12px; }
+button:disabled { opacity: .35; }
+button.primary { background: #0a84ff; font-weight: 600; }
+#stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+canvas { max-width: 100%; max-height: 100%; touch-action: none; }
+#sel { position: absolute; border: 2px dashed #fff; background: rgba(255,255,255,.12); display: none; pointer-events: none; }
+.tools { justify-content: space-around; }
+.tool { flex: 1; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; padding: 6px 0; color: #aaa; }
+.tool b { font-size: 21px; line-height: 1; color: #fff; }
+.tool.on { color: #0a84ff; } .tool.on b { color: #0a84ff; }
+.opts { gap: 10px; min-height: 46px; }
+.sw { width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 2px solid #555; flex: none; }
+.sw.on { border-color: #fff; transform: scale(1.12); }
+input[type=range] { flex: 1; min-width: 0; accent-color: #0a84ff; }
+.opts { overflow: hidden; }
+.bottom { padding-bottom: calc(8px + env(safe-area-inset-bottom)); flex-direction: column; align-items: stretch; gap: 4px; }
+#textbox { position: absolute; left: 0; right: 0; bottom: 0; background: #1c1c1e; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); display: none; gap: 8px; z-index: 5; }
+#textbox textarea { flex: 1; font: 17px -apple-system, sans-serif; border-radius: 10px; border: 0; padding: 10px; background: #2c2c2e; color: #fff; resize: none; height: 64px; -webkit-user-select: text; user-select: text; }
+#toast { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); background: rgba(40,40,40,.92); padding: 14px 20px; border-radius: 14px; font-weight: 600; display: none; z-index: 9; }
+#hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: #aaa; pointer-events: none; }
+</style></head><body>
+<div id="app">
+  <div class="bar top">
+    <div style="display:flex; gap:8px"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
+    <div style="display:flex; gap:8px"><button id="saveFiles">Files</button><button id="savePhotos" class="primary">Save</button></div>
+  </div>
+  <div id="stage"><canvas id="c"></canvas><div id="sel"></div><div id="hint"></div></div>
+  <div class="bar bottom">
+    <div class="bar opts" id="opts"></div>
+    <div class="bar tools">
+      <button class="tool on" data-t="pen"><b>✎</b>Draw</button>
+      <button class="tool" data-t="blur"><b>◌</b>Blur</button>
+      <button class="tool" data-t="pix"><b>▦</b>Pixelate</button>
+      <button class="tool" data-t="text"><b>T</b>Text</button>
+    </div>
+  </div>
+  <div id="textbox"><textarea id="txt" placeholder="Type text…"></textarea><button id="txtAdd" class="primary">Add</button></div>
+  <div id="toast"></div>
+</div>
+<script>
+var MAX_SIDE = 4096;
+var COLORS = ['#ffffff', '#000000', '#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#bf5af2'];
+var HINTS = { pen: 'Draw with your finger', blur: 'Paint over what you want to blur', pix: 'Drag a box over what you want to hide', text: 'Tap where the text should go · drag to move it' };
+var c = document.getElementById('c'), ctx = c.getContext('2d');
+var base = null, ops = [], redoStack = [], tool = 'pen';
+var state = { color: '#ff3b30', size: 12, blur: 40, textSize: 48 };
+var cur = null, blurCache = null, pendingSave = null, saveWaiter = null, textAt = null, dragText = null;
+
+function $(id) { return document.getElementById(id); }
+
+function init(b64) {
+  var img = new Image();
+  img.onload = function () {
+    var s = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    base = document.createElement('canvas'); base.width = c.width; base.height = c.height;
+    base.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    state.textSize = Math.round(c.width / 14);
+    render(); setTool('pen');
+  };
+  img.src = b64.indexOf('data:') === 0 ? b64 : 'data:image/jpeg;base64,' + b64;
+}
+
+function scale() { return c.width / c.getBoundingClientRect().width; }
+function pt(e) { var r = c.getBoundingClientRect(), s = scale(); return [(e.clientX - r.left) * s, (e.clientY - r.top) * s]; }
+
+// A soft blurred copy of the canvas: scale down in halves, then back up.
+function blurredCopy(src, strength) {
+  var steps = Math.max(2, Math.min(7, Math.round(Math.log(strength) / Math.log(2))));
+  var w = src.width, h = src.height, cur = src, list = [];
+  for (var i = 0; i < steps; i++) {
+    var t = document.createElement('canvas');
+    t.width = Math.max(1, Math.round(w / Math.pow(2, i + 1))); t.height = Math.max(1, Math.round(h / Math.pow(2, i + 1)));
+    var x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, t.width, t.height);
+    list.push(t); cur = t;
+  }
+  for (var j = list.length - 2; j >= -1; j--) {
+    var tw = j >= 0 ? list[j].width : w, th = j >= 0 ? list[j].height : h;
+    var u = document.createElement('canvas'); u.width = tw; u.height = th;
+    var y = u.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(cur, 0, 0, tw, th);
+    cur = u;
+  }
+  return cur;
+}
+
+function strokePath(g, pts) {
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+  if (pts.length === 1) g.lineTo(pts[0][0] + 0.01, pts[0][1]);
+  for (var i = 1; i < pts.length - 1; i++) {
+    var mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    g.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  if (pts.length > 1) g.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+}
+
+function textLines(op) { return op.text.split('\\n'); }
+function textBox(op) {
+  ctx.font = 'bold ' + op.size + 'px -apple-system, Helvetica, sans-serif';
+  var lines = textLines(op), w = 0;
+  lines.forEach(function (l) { w = Math.max(w, ctx.measureText(l).width); });
+  var h = lines.length * op.size * 1.2;
+  return { x: op.x - w / 2 - op.size * 0.3, y: op.y - h / 2 - op.size * 0.3, w: w + op.size * 0.6, h: h + op.size * 0.6 };
+}
+
+function apply(op) {
+  if (op.t === 'pen') {
+    ctx.save(); strokePath(ctx, op.pts); ctx.strokeStyle = op.color; ctx.lineWidth = op.w; ctx.stroke(); ctx.restore();
+  } else if (op.t === 'blur') {
+    var b = blurredCopy(c, op.strength);
+    ctx.save(); strokePath(ctx, op.pts); ctx.strokeStyle = ctx.createPattern(b, 'no-repeat'); ctx.lineWidth = op.w; ctx.stroke(); ctx.restore();
+  } else if (op.t === 'pix') {
+    var r = op.rect, block = Math.max(8, Math.round(Math.min(r[2], r[3]) / 6));
+    var t = document.createElement('canvas'); t.width = Math.max(1, Math.round(r[2] / block)); t.height = Math.max(1, Math.round(r[3] / block));
+    t.getContext('2d').drawImage(c, r[0], r[1], r[2], r[3], 0, 0, t.width, t.height);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(t, 0, 0, t.width, t.height, r[0], r[1], r[2], r[3]); ctx.restore();
+  } else if (op.t === 'text') {
+    ctx.save();
+    ctx.font = 'bold ' + op.size + 'px -apple-system, Helvetica, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    var lines = textLines(op), lh = op.size * 1.2, y0 = op.y - (lines.length - 1) * lh / 2;
+    var dark = op.color === '#000000';
+    lines.forEach(function (l, i) {
+      ctx.lineWidth = Math.max(2, op.size / 7); ctx.strokeStyle = dark ? '#ffffff' : 'rgba(0,0,0,.85)';
+      ctx.strokeText(l, op.x, y0 + i * lh); ctx.fillStyle = op.color; ctx.fillText(l, op.x, y0 + i * lh);
+    });
+    ctx.restore();
+  }
+}
+
+function render() {
+  if (!base) return;
+  ctx.drawImage(base, 0, 0);
+  ops.forEach(apply);
+  $('undo').disabled = !ops.length; $('redo').disabled = !redoStack.length;
+}
+
+function push(op) { ops.push(op); redoStack = []; render(); }
+
+// ---- options bar ----
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tool').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+  var o = $('opts'); o.innerHTML = '';
+  if (t === 'pen' || t === 'text') {
+    COLORS.forEach(function (col) {
+      var b = document.createElement('button'); b.className = 'sw' + (col === state.color ? ' on' : ''); b.style.background = col;
+      b.onclick = function () { state.color = col; setTool(tool); if (t === 'text' && dragText) { dragText.color = col; render(); } };
+      o.appendChild(b);
+    });
+  }
+  if (t !== 'pix') {
+    var key = t === 'blur' ? 'size' : t === 'text' ? 'textSize' : 'size';
+    var r = document.createElement('input'); r.type = 'range';
+    if (t === 'text') { r.min = Math.round(c.width / 60); r.max = Math.round(c.width / 5); }
+    else { r.min = 3; r.max = t === 'blur' ? 90 : 50; }
+    r.value = state[key];
+    r.oninput = function () { state[key] = +r.value; if (t === 'text' && dragText) { dragText.size = +r.value; render(); } };
+    o.appendChild(r);
+  }
+  if (t === 'pix') { var s = document.createElement('div'); s.style.cssText = 'color:#aaa;font-size:13px'; s.textContent = 'Strong, irreversible. Best for faces, plates and names.'; o.appendChild(s); }
+  $('hint').textContent = HINTS[t];
+  if (t !== 'text') dragText = null;
+}
+document.querySelectorAll('.tool').forEach(function (b) { b.onclick = function () { closeText(); setTool(b.dataset.t); }; });
+
+// ---- pointer handling ----
+c.addEventListener('pointerdown', function (e) {
+  if (!base) return;
+  e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (err) {}
+  var p = pt(e), s = scale();
+  if (tool === 'pen' || tool === 'blur') {
+    cur = { t: tool, pts: [p], w: state.size * s * (tool === 'blur' ? 1.6 : 1) };
+    if (tool === 'pen') cur.color = state.color;
+    else { cur.strength = state.blur * s / 2; blurCache = blurredCopy(c, cur.strength); }
+  } else if (tool === 'pix') {
+    cur = { t: 'pix', start: p, end: p, cs: [e.clientX, e.clientY] };
+  } else if (tool === 'text') {
+    var last = ops.length && ops[ops.length - 1].t === 'text' ? ops[ops.length - 1] : null;
+    if (last) { var bx = textBox(last); if (p[0] >= bx.x && p[0] <= bx.x + bx.w && p[1] >= bx.y && p[1] <= bx.y + bx.h) { dragText = last; cur = { t: 'move', dx: p[0] - last.x, dy: p[1] - last.y }; return; } }
+    textAt = p; openText();
+  }
+});
+c.addEventListener('pointermove', function (e) {
+  if (!cur) return;
+  var p = pt(e);
+  if (cur.t === 'pen' || cur.t === 'blur') {
+    var a = cur.pts[cur.pts.length - 1];
+    cur.pts.push(p);
+    ctx.save(); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(p[0], p[1]); ctx.lineCap = 'round'; ctx.lineWidth = cur.w;
+    ctx.strokeStyle = cur.t === 'pen' ? cur.color : ctx.createPattern(blurCache, 'no-repeat'); ctx.stroke(); ctx.restore();
+  } else if (cur.t === 'pix') {
+    cur.end = p;
+    var sel = $('sel'), st = $('stage').getBoundingClientRect();
+    var x1 = Math.min(cur.cs[0], e.clientX), y1 = Math.min(cur.cs[1], e.clientY);
+    sel.style.display = 'block'; sel.style.left = (x1 - st.left) + 'px'; sel.style.top = (y1 - st.top) + 'px';
+    sel.style.width = Math.abs(e.clientX - cur.cs[0]) + 'px'; sel.style.height = Math.abs(e.clientY - cur.cs[1]) + 'px';
+  } else if (cur.t === 'move') {
+    dragText.x = p[0] - cur.dx; dragText.y = p[1] - cur.dy; render();
+  }
+});
+function endPointer() {
+  if (!cur) return;
+  if (cur.t === 'pen' || cur.t === 'blur') { var op = cur; delete op.cs; cur = null; blurCache = null; push(op); return; }
+  if (cur.t === 'pix') {
+    $('sel').style.display = 'none';
+    var x = Math.max(0, Math.min(cur.start[0], cur.end[0])), y = Math.max(0, Math.min(cur.start[1], cur.end[1]));
+    var w = Math.min(c.width - x, Math.abs(cur.end[0] - cur.start[0])), h = Math.min(c.height - y, Math.abs(cur.end[1] - cur.start[1]));
+    cur = null;
+    if (w > 4 && h > 4) push({ t: 'pix', rect: [Math.round(x), Math.round(y), Math.round(w), Math.round(h)] });
+    return;
+  }
+  cur = null;
+}
+c.addEventListener('pointerup', endPointer);
+c.addEventListener('pointercancel', endPointer);
+
+// ---- text ----
+function openText() { $('textbox').style.display = 'flex'; $('txt').value = ''; setTimeout(function () { $('txt').focus(); }, 50); }
+function closeText() { $('textbox').style.display = 'none'; $('txt').blur(); }
+$('txtAdd').onclick = function () {
+  var v = $('txt').value.trim(); closeText();
+  if (!v || !textAt) return;
+  var op = { t: 'text', text: v, x: textAt[0], y: textAt[1], color: state.color, size: state.textSize };
+  push(op); dragText = op; textAt = null;
+};
+
+// ---- undo / redo ----
+$('undo').onclick = function () { if (ops.length) { redoStack.push(ops.pop()); dragText = null; render(); } };
+$('redo').onclick = function () { if (redoStack.length) { ops.push(redoStack.pop()); render(); } };
+
+// ---- saving (Scriptable waits on waitForSave) ----
+function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = 'none'; }, 1600); }
+function requestSave(target) {
+  if (!base) return;
+  var data = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+  var r = { target: target, data: data };
+  if (saveWaiter) { var w = saveWaiter; saveWaiter = null; w(r); } else pendingSave = r;
+  toast('Saving…');
+}
+function waitForSave(cb) {
+  if (pendingSave) { var r = pendingSave; pendingSave = null; cb(r); } else saveWaiter = cb;
+}
+$('savePhotos').onclick = function () { requestSave('photos'); };
+$('saveFiles').onclick = function () { requestSave('files'); };
+</script></body></html>`
+
+// ===== EDITOR HTML END =====
+
+// ---------- input ----------
+
+function sharedImage() {
+  if (args.images && args.images.length) return args.images[0]
+  if (args.fileURLs && args.fileURLs.length) {
+    return Image.fromFile(decodeURIComponent(args.fileURLs[0].replace(/^file:\/\//, "")))
+  }
+  return null
+}
+
+async function choose(title, message, actions) {
+  const a = new Alert()
+  a.title = title
+  if (message) a.message = message
+  actions.forEach((x) => a.addAction(x))
+  a.addCancelAction("Cancel")
+  return await a.presentSheet()
+}
+
+async function info(title, message) {
+  const a = new Alert()
+  a.title = title
+  a.message = message
+  a.addAction("OK")
+  await a.present()
+}
+
+async function pickImage() {
+  const pick = await choose(`Photo Editor ${VERSION}`, "", ["Choose from Photos", "Latest screenshot", "Choose from Files", "Check for updates"])
+  try {
+    if (pick === 0) return await Photos.fromLibrary()
+    if (pick === 1) return await Photos.latestScreenshot()
+    if (pick === 2) {
+      const [path] = await DocumentPicker.open(["public.image"])
+      return Image.fromFile(path)
+    }
+    if (pick === 3) { await update(); return null }
+  } catch (e) {
+    return null // picker cancelled
+  }
+  return null
+}
+
+async function update() {
+  const req = new Request(UPDATE_URL)
+  const code = await req.loadString()
+  const status = req.response && req.response.statusCode
+  if (status !== 200 || !code.includes("Photo Editor")) throw new Error(`Could not download from GitHub (HTTP ${status}).`)
+  const m = code.match(/const VERSION = "([^"]+)"/)
+  const remote = m ? m[1] : "?"
+  if (remote === VERSION) return info("Up to date", `You are already on the latest version (${VERSION}).`)
+  const path = module.filename
+  const f = path.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local()
+  f.writeString(path, code)
+  await info("Updated", `${VERSION} → ${remote}. Run the script again.`)
+}
+
+function fileName() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, "0")
+  return `Edited ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}.jpg`
+}
+
+// ---------- editor ----------
+
+async function edit(image) {
+  const wv = new WebView()
+  await wv.loadHTML(EDITOR_HTML)
+  await wv.evaluateJavaScript(`init(${JSON.stringify(Data.fromJPEG(image).toBase64String())})`)
+
+  let open = true
+  const closed = wv.present(true).then(() => { open = false })
+
+  while (open) {
+    const result = await Promise.race([
+      wv.evaluateJavaScript("waitForSave(completion)", true),
+      closed.then(() => null),
+    ])
+    if (!result || !open) break
+    try {
+      const img = Image.fromData(Data.fromBase64String(result.data))
+      if (result.target === "photos") {
+        await Photos.save(img)
+        await wv.evaluateJavaScript("toast('Saved to Photos ✓')")
+      } else {
+        const saved = await DocumentPicker.exportImage(img, fileName())
+        if (saved && saved.length) await wv.evaluateJavaScript("toast('Saved to Files ✓')")
+        else await wv.evaluateJavaScript("toast('Not saved')")
+      }
+    } catch (e) {
+      await wv.evaluateJavaScript(`toast(${JSON.stringify("Error: " + (e.message || e))})`)
+    }
+  }
+}
+
+async function main() {
+  const image = sharedImage() || (config.runsInApp ? await pickImage() : null)
+  if (!image) {
+    if (!config.runsInApp) await info("No photo found", "Share a photo to Photo Editor.")
+    return
+  }
+  await edit(image)
+}
+
+try {
+  await main()
+} catch (e) {
+  await info("Error", String(e && e.message ? e.message : e))
+} finally {
+  Script.complete()
+}
