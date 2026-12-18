@@ -119,7 +119,7 @@ Your categories are saved in iCloud Drive → Scriptable → `News Reader settin
 
 ## Photo Editor
 
-Share a photo → **Run Script** → **Photo Editor**, or run it in Scriptable and choose a photo, the latest screenshot or a file.
+Run **Photo Editor** in Scriptable and choose **Open editor in Safari** (recommended): the editor opens as a web page in Safari, see [Photo Editor in Safari](#photo-editor-in-safari-web-version). The menu also has the built-in Scriptable editor (choose from Photos, the latest screenshot or a file); on iOS 27 it can show only a black screen. From the share sheet (**Run Script** → **Photo Editor**) you can pick either; in Safari, choose the photo again.
 
 | Tool | Use |
 |---|---|
@@ -132,17 +132,11 @@ Share a photo → **Run Script** → **Photo Editor**, or run it in Scriptable a
 
 If the photo does not appear, the editor shows what it is doing (version, photo size, step); send a screenshot of that screen when reporting the problem.
 
-**Widget:** add a Scriptable widget with *Script: Photo Editor* (steps under [Adding the widget](#adding-the-widget)). Tapping it opens the editor. The widget parameter sets what it opens:
-
-| Parameter | Tap opens |
-|---|---|
-| *(empty)* | the photo picker |
-| `latest` | your latest photo |
-| `screenshot` | your latest screenshot |
+**Widget:** add a Scriptable widget with *Script: Photo Editor* (steps under [Adding the widget](#adding-the-widget)). Tapping it opens the editor in Safari.
 
 ### Photo Editor in Safari (web version)
 
-The editor also runs as a web page in Safari, with no Scriptable needed. Use it if the Scriptable editor shows only a black screen (seen on iOS 27).
+The editor also runs as a web page in Safari, with no Scriptable needed. The Scriptable script and its widget open this page, because on iOS 27 Scriptable's own web view can show the editor as a black screen.
 
 **One-time setup:** on GitHub open the repository → **Settings** → **Pages** → *Build and deployment*: Source **Deploy from a branch**, Branch **main** and **/ (root)** → **Save**. After a few minutes the editor is at:
 

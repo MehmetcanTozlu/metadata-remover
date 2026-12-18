@@ -7,11 +7,18 @@
 // area (best for hiding faces, plates, names), add text, undo/redo, then save
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
+//
+// On iOS 27 Scriptable's web view can show the editor as a black screen, so the
+// script and its widget open the same editor in Safari (photo-editor.html on
+// GitHub Pages). The built-in editor is still in the menu.
 
-const VERSION = "1.6.0"
+const VERSION = "1.7.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
+
+// The Safari version of the editor (GitHub Pages of this repository).
+const WEB_URL = "https://mehmetcantozlu.github.io/metadata-remover/photo-editor.html"
 
 // ===== EDITOR HTML START =====
 
@@ -383,18 +390,27 @@ async function info(title, message) {
 }
 
 async function pickImage() {
-  const pick = await choose(`Photo Editor ${VERSION}`, "", ["Choose from Photos", "Latest screenshot", "Choose from Files", "Check for updates", "Preview widget", "Show last log"])
+  const pick = await choose(`Photo Editor ${VERSION}`, "The editor opens in Safari. The built-in editor may show only a black screen on iOS 27.", [
+    "Open editor in Safari",
+    "Built-in editor: choose from Photos",
+    "Built-in editor: latest screenshot",
+    "Built-in editor: choose from Files",
+    "Check for updates",
+    "Preview widget",
+    "Show last log",
+  ])
   log("menu choice " + pick)
   try {
-    if (pick === 0) return await Photos.fromLibrary()
-    if (pick === 1) return await Photos.latestScreenshot()
-    if (pick === 2) {
+    if (pick === 0) { Safari.open(WEB_URL); return null }
+    if (pick === 1) return await Photos.fromLibrary()
+    if (pick === 2) return await Photos.latestScreenshot()
+    if (pick === 3) {
       const [path] = await DocumentPicker.open(["public.image"])
       return Image.fromFile(path)
     }
-    if (pick === 3) { await update(); return null }
-    if (pick === 4) { await buildWidget("pick", "small").presentSmall(); return null }
-    if (pick === 5) {
+    if (pick === 4) { await update(); return null }
+    if (pick === 5) { await buildWidget("pick", "small").presentSmall(); return null }
+    if (pick === 6) {
       const text = logFm.fileExists(logPath) ? logFm.readString(logPath) : "No log yet."
       Pasteboard.copyString(text)
       await info("Last log (copied)", text)
@@ -552,15 +568,12 @@ async function edit(image) {
 
 
 // ---------- widget ----------
-// Widget parameter (long-press the widget → Edit Widget → Parameter):
-//   (empty)     tap → choose a photo
-//   latest      tap → edit your latest photo
-//   screenshot  tap → edit your latest screenshot
+// Tapping the widget opens the editor in Safari.
 
 function buildWidget(mode, family) {
   const w = new ListWidget()
-  w.url = URLScheme.forRunningScript() + "?open=" + mode
-  const label = { latest: "Edit latest photo", screenshot: "Edit latest screenshot", pick: "Edit a photo" }[mode]
+  w.url = WEB_URL
+  const label = "Edit a photo"
   if (family && family.startsWith("accessory")) {
     const t = w.addText(family === "accessoryInline" ? "✏️ " + label : "✏️")
     t.centerAlignText()
@@ -578,34 +591,27 @@ function buildWidget(mode, family) {
   w.addSpacer()
   const t = w.addText(label); t.font = Font.boldSystemFont(family === "small" ? 16 : 18); t.textColor = Color.white(); t.lineLimit = 2
   if (family !== "small") {
-    const s2 = w.addText("Draw · Blur · Pixelate · Text"); s2.font = Font.systemFont(12); s2.textColor = new Color("#ffffff", 0.8)
+    const s2 = w.addText("Draw · Blur · Pixelate · Text · opens in Safari"); s2.font = Font.systemFont(12); s2.textColor = new Color("#ffffff", 0.8)
   }
   return w
 }
 
-function widgetMode() {
-  const p = (args.widgetParameter || "").trim().toLowerCase()
-  return p === "latest" || p === "screenshot" ? p : "pick"
-}
-
-async function fromWidget(mode) {
-  try {
-    if (mode === "latest") return await Photos.latestPhoto()
-    if (mode === "screenshot") return await Photos.latestScreenshot()
-    return await Photos.fromLibrary()
-  } catch (e) {
-    return null // picker cancelled or no photo
-  }
-}
-
 async function main() {
   if (config.runsInWidget) {
-    Script.setWidget(buildWidget(widgetMode(), config.widgetFamily || "small"))
+    Script.setWidget(buildWidget("pick", config.widgetFamily || "small"))
     return
   }
   const q = args.queryParameters || {}
   log("start" + (q.open ? " from widget: " + q.open : ""))
-  const image = sharedImage() || (q.open ? await fromWidget(q.open) : null) || (config.runsInApp && !q.open ? await pickImage() : null)
+  // Widgets added before 1.7.0 still run the script: send them to Safari.
+  if (q.open) { Safari.open(WEB_URL); return }
+  let image = sharedImage()
+  if (image) {
+    // From the share sheet: the photo cannot be handed to Safari, so ask.
+    const i = await choose("Photo Editor", "The Safari editor works on every iOS version; choose this photo again there. The built-in editor may show only a black screen on iOS 27.", ["Open editor in Safari", "Try the built-in editor"])
+    if (i === 0) { Safari.open(WEB_URL); return }
+    if (i !== 1) return
+  } else if (config.runsInApp) image = await pickImage()
   if (!image) {
     if (!config.runsInApp) await info("No photo found", "Share a photo to Photo Editor.")
     return
