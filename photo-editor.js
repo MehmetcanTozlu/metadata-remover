@@ -8,7 +8,7 @@
 // to Photos or Files. Saved copies keep the photo's full resolution and contain
 // no metadata: only your edits are drawn onto the original pixels.
 
-const VERSION = "1.3.0"
+const VERSION = "1.4.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -62,7 +62,6 @@ input[type=range] { flex: 1; min-width: 0; accent-color: #0a84ff; }
   <div id="textbox"><textarea id="txt" placeholder="Type text…"></textarea><button id="txtAdd" class="primary">Add</button></div>
   <div id="toast"></div>
 </div>
-<script src="photo.js"></script>
 <script>
 var MAX_SIDE = 2048;
 var COLORS = ['#ffffff', '#000000', '#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#bf5af2'];
@@ -74,7 +73,7 @@ var cur = null, blurCache = null, pendingSave = null, saveWaiter = null, textAt 
 
 function $(id) { return document.getElementById(id); }
 
-function status(t) { var m = $('msg'); m.style.display = 'block'; m.textContent = t; }
+function showStatus(t) { var m = $('msg'); m.style.display = 'block'; m.textContent = t; }
 
 // Decode the photo: first as a Blob (light on memory), then as a data URL.
 function decode(b64, done, fail) {
@@ -113,19 +112,19 @@ function setup(img, sizes) {
 
 function init(b64, cb) {
   var kb = Math.round(b64.length * 0.75 / 1024);
-  status('Photo Editor ' + VERSION + ' · opening photo (' + kb + ' KB)…');
-  var slow = setTimeout(function () { status('Still opening the photo (' + kb + ' KB)… If this stays, close and send this screen to the developer.'); }, 8000);
+  showStatus('Photo Editor ' + VERSION + ' · opening photo (' + kb + ' KB)…');
+  var slow = setTimeout(function () { showStatus('Still opening the photo (' + kb + ' KB)… If this stays, close and send this screen to the developer.'); }, 8000);
   decode(b64, function (img) {
     clearTimeout(slow);
-    status('Drawing ' + img.width + '×' + img.height + '…');
-    if (!setup(img, [MAX_SIDE, 1600, 1200, 800])) { status('Could not draw the photo (' + img.width + '×' + img.height + '): the web view ran out of memory.'); if (cb) cb({ ok: false }); return; }
+    showStatus('Drawing ' + img.width + '×' + img.height + '…');
+    if (!setup(img, [MAX_SIDE, 1600, 1200, 800])) { showStatus('Could not draw the photo (' + img.width + '×' + img.height + '): the web view ran out of memory.'); if (cb) cb({ ok: false }); return; }
     $('msg').style.display = 'none'; c.style.display = '';
     state.textSize = Math.round(c.width / 14);
     render(); setTool('pen');
     if (cb) cb({ ok: true, width: c.width, height: c.height });
   }, function () {
     clearTimeout(slow);
-    status('Could not decode this photo (' + kb + ' KB).');
+    showStatus('Could not decode this photo (' + kb + ' KB).');
     if (cb) cb({ ok: false });
   });
 }
@@ -326,12 +325,12 @@ function waitForSave(cb) {
 }
 $('savePhotos').onclick = function () { requestSave('photos'); };
 $('saveFiles').onclick = function () { requestSave('files'); };
-var PHOTO = window.PHOTO_DATA || '', VERSION = "__VERSION__";
-window.onerror = function (m, src, line) { status('Error: ' + m + ' (line ' + line + ')'); };
+var PHOTO = '', VERSION = "__VERSION__";
+window.onerror = function (m, src, line) { showStatus('Error: ' + m + ' (line ' + line + ')'); };
 // Started by Scriptable once the editor is on screen (iOS may pause a web view
 // that is not visible yet); the timer is a backup if that call never arrives.
 var started = false, result = null, waiting = [];
-// If photo.js could not be read, Scriptable sends the photo in pieces instead.
+// Scriptable sends the photo in pieces once the page is on screen.
 var chunks = [];
 function addChunk(s) { chunks.push(s); }
 function startWithChunks(cb) { if (!PHOTO) { PHOTO = chunks.join(''); chunks = []; } start(cb); }
@@ -342,7 +341,7 @@ function start(cb) {
   started = true;
   init(PHOTO, function (r) { result = r; PHOTO = ''; waiting.splice(0).forEach(function (f) { f(r); }); });
 }
-status('Photo Editor ' + VERSION + ' · starting… ' + (PHOTO ? '' : '(waiting for the photo)'));
+showStatus('Photo Editor ' + VERSION + ' · starting… ' + (PHOTO ? '' : '(waiting for the photo)'));
 setTimeout(function () { start(); }, 1500);
 </script></body></html>`
 
@@ -446,38 +445,43 @@ function compose(original, layerB64) {
   return ctx.getImage()
 }
 
+const TIMEOUT = { timeout: true }
+function within(ms, promise) {
+  return Promise.race([promise, new Promise((resolve) => Timer.schedule(ms, false, () => resolve(TIMEOUT)))])
+}
+
 async function edit(image) {
-  const b64 = Data.fromJPEG(prepare(image)).toBase64String()
-  const html = EDITOR_HTML.replace('"__VERSION__"', JSON.stringify(VERSION))
-
-  // The page and the photo are written as files in Scriptable's own folder and
-  // the page is opened from there: a page with a large photo inside it can stay
-  // blank in Scriptable's web view.
-  const fm = FileManager.local()
-  const dir = fm.joinPath(fm.documentsDirectory(), "Photo Editor (temp)")
-  if (!fm.fileExists(dir)) fm.createDirectory(dir, true)
-  const pagePath = fm.joinPath(dir, "index.html")
-  fm.writeString(pagePath, html)
-  fm.writeString(fm.joinPath(dir, "photo.js"), "var PHOTO_DATA = " + JSON.stringify(b64) + ";")
-
+  // Open the small editor page first and put it on screen right away; the
+  // photo follows in pieces. (Waiting for a page that carries the photo can
+  // hang in Scriptable before anything is shown.)
   const wv = new WebView()
-  try { await wv.loadFile(pagePath) } catch (e) { await wv.loadHTML(html) }
+  await within(10000, wv.loadHTML(EDITOR_HTML.replace('"__VERSION__"', JSON.stringify(VERSION))))
 
   let open = true
   const closed = wv.present(true).then(() => { open = false })
+  const say = (text) => within(5000, wv.evaluateJavaScript(`showStatus(${JSON.stringify(text)})`)).catch(() => {})
+  const fail = async (text) => { await say(text); await closed }
+
+  await say(`Photo Editor ${VERSION} · preparing the photo…`)
+  let b64
   try {
-    // Backup: if the page could not read photo.js, send the photo in pieces.
-    if (!(await wv.evaluateJavaScript("hasPhoto()"))) {
-      for (let i = 0; i < b64.length && open; i += 256 * 1024) {
-        await wv.evaluateJavaScript(`addChunk(${JSON.stringify(b64.slice(i, i + 256 * 1024))})`)
-      }
-    }
-    // Decode the photo only now that the editor is visible.
-    const loaded = await Promise.race([wv.evaluateJavaScript("startWithChunks(completion)", true), closed.then(() => null)])
-    if (!loaded || !loaded.ok) { await closed; return }
-  } finally {
-    try { fm.remove(dir) } catch (e) {}
+    b64 = Data.fromJPEG(prepare(image)).toBase64String()
+  } catch (e) {
+    return fail("Could not prepare the photo: " + (e.message || e))
   }
+
+  const CHUNK = 128 * 1024
+  const parts = Math.ceil(b64.length / CHUNK)
+  for (let i = 0; i < parts && open; i++) {
+    const r = await within(15000, wv.evaluateJavaScript(`addChunk(${JSON.stringify(b64.slice(i * CHUNK, (i + 1) * CHUNK))})`))
+    if (r === TIMEOUT) return fail(`Sending the photo stopped at part ${i + 1} of ${parts}.`)
+    if (i % 4 === 0) await say(`Photo Editor ${VERSION} · receiving photo ${Math.round(((i + 1) / parts) * 100)}%`)
+  }
+  if (!open) return
+
+  const loaded = await Promise.race([within(30000, wv.evaluateJavaScript("startWithChunks(completion)", true)), closed.then(() => null)])
+  if (loaded === TIMEOUT) return fail("The photo did not open within 30 seconds.")
+  if (!loaded || !loaded.ok) { await closed; return }
 
   while (open) {
     const result = await Promise.race([
