@@ -11,6 +11,7 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `market-widget.js` | Home Screen widget: exchange rates, gold/silver/platinum/palladium and fuel prices for your district in Turkey. |
 | `news-reader.js` | Latest news for categories you choose, only from hand-picked quality sources. Reader view and widget. |
 | `photo-editor.js` | Full-screen photo editor: draw, blur, pixelate, add text, then save to Photos or Files. |
+| `photo-editor.html` | The same photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages. |
 | `story-reader.js` | English short stories for your level (A1–C2), 5–10 minutes each. Tap a word for its meaning; mark stories as read. |
 
 Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
@@ -138,6 +139,20 @@ If the photo does not appear, the editor shows what it is doing (version, photo 
 | *(empty)* | the photo picker |
 | `latest` | your latest photo |
 | `screenshot` | your latest screenshot |
+
+### Photo Editor in Safari (web version)
+
+The editor also runs as a web page in Safari, with no Scriptable needed. Use it if the Scriptable editor shows only a black screen (seen on iOS 27).
+
+**One-time setup:** on GitHub open the repository → **Settings** → **Pages** → *Build and deployment*: Source **Deploy from a branch**, Branch **main** and **/ (root)** → **Save**. After a few minutes the editor is at:
+
+`https://mehmetcantozlu.github.io/metadata-remover/photo-editor.html`
+
+Open it in Safari → **Choose a photo** → edit → **Save** → **Save to Photos…** (opens the share sheet; pick *Save Image*) or **Download to Files**. To use it like an app: Safari → Share → **Add to Home Screen**.
+
+- Your photo never leaves the phone: everything happens in Safari, nothing is uploaded.
+- Photos up to about 16 megapixels (all normal 12 MP iPhone photos) are saved at full resolution; 24/48 MP photos are saved at about 16 MP, Safari's canvas limit. Saved at maximum JPEG quality, with no location or other metadata.
+- `photo-editor.html` is generated from the editor in `photo-editor.js`: after changing the editor, run `python3 tools/build-web-editor.py`.
 
 ## Story Reader
 
