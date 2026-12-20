@@ -11,7 +11,7 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `market-widget.js` | Home Screen widget: exchange rates, gold/silver/platinum/palladium and fuel prices for your district in Turkey. |
 | `news-reader.js` | Latest news for categories you choose, only from hand-picked quality sources. Reader view and widget. |
 | `photo-editor.js` | Full-screen photo editor: draw, blur, pixelate, add text, then save to Photos or Files. |
-| `photo-editor.html` | The same photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages. |
+| `photo-editor.html` | The same photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages; also merges 2–6 photos into one. |
 | `story-reader.js` | English short stories for your level (A1–C2), 5–10 minutes each. Tap a word for its meaning; mark stories as read. |
 
 Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
@@ -142,7 +142,19 @@ The editor also runs as a web page in Safari, with no Scriptable needed. The Scr
 
 `https://mehmetcantozlu.github.io/metadata-remover/photo-editor.html`
 
-Open it in Safari → **Choose a photo** → edit → **Save** → **Save to Photos…** (opens the share sheet; pick *Save Image*) or **Download to Files**. To use it like an app: Safari → Share → **Add to Home Screen**.
+Open it in Safari and choose **Edit a photo** or **Merge photos**. To edit: choose a photo → edit → **Save** → **Save to Photos…** (opens the share sheet; pick *Save Image*) or **Download to Files**. To use it like an app: Safari → Share → **Add to Home Screen**.
+
+**Merge photos** puts 2–6 photos together in one picture:
+
+1. Tap **Merge photos** and choose how many (2–6). The screen is split into that many boxes, e.g. 4 → two on top, two below.
+2. Tap **Upload** in each box to choose its photo, or **Add photos** to pick several at once (they fill the empty boxes in order). **↻** replaces a photo.
+3. Adjust if you like:
+   - **Layout** switches the arrangement (2: side by side or stacked; 3: one on top and two below, two and one, in a row or in a column; 4: 2·2, 1·3, 3·1, in a row; 5: 2·3 or 3·2; 6: 3·3 or 2·2·2).
+   - **Even grid** gives every box the shape of your photos (square photos make squares, portrait photos tall boxes); drag a photo inside its box to choose what is shown. **Whole photos** keeps each photo's own shape, with nothing cropped.
+   - **Border** none, thin or thick, in **White** or **Black**.
+4. Tap **Merge**. The result opens in the editor, where you can draw, blur or add text, then **Save** as usual. **New** goes back to the start screen.
+
+The merged picture is built from the full-resolution photos, up to about 16 megapixels in total (Safari's canvas limit), at maximum JPEG quality.
 
 - Your photo never leaves the phone: everything happens in Safari, nothing is uploaded.
 - Photos up to about 16 megapixels (all normal 12 MP iPhone photos) are saved at full resolution; 24/48 MP photos are saved at about 16 MP, Safari's canvas limit. Saved at maximum JPEG quality, with no location or other metadata.
