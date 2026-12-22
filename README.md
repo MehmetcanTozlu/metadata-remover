@@ -199,7 +199,7 @@ The main screen shows the budget period (‹ › switch to earlier periods), the
 - **🔄 New period · reset to 0**: start again from zero today, e.g. when your new salary arrives. You can **carry over** what is left (it becomes an income entry in the new period) or start from zero, then enter the new income. Earlier entries are never deleted: earlier periods stay viewable with ‹ and are used in the analysis.
 - The period's entries, newest first. Tap one to edit its amount, note, type or date, or to delete it.
 
-**Budget periods:** until you first tap **New period**, a period is a calendar month and the monthly budget is added on the 1st. From the first reset on, a period runs from one **New period** to the next (for example payday to payday), the monthly budget is no longer added automatically (it is suggested as the income when you start a new period), and the forecast expects a period to last about a month. Entries dated on the day of a reset belong to the new period. **Settings → Undo last “New period”** joins a period back to the one before.
+**Budget periods:** until you first tap **New period**, a period is a calendar month and the monthly budget is added on the 1st. From the first reset on, a period runs from one **New period** to the next (for example payday to payday), the monthly budget is no longer added automatically (it is suggested as the income when you start a new period), and the forecast expects a period to last about a month. Entries dated on the day of a reset belong to the new period. **Settings → Undo last “New period”** joins a period back to the one before (a carried-over amount is removed, so nothing counts twice).
 
 Expense types: 🛒 Groceries, 🍽️ Food & dining, 🚌 Transport, 💡 Electricity, 🚰 Water, 🔥 Heating & gas, 🌐 Internet, 📱 Phone, 🏠 Rent, 🎬 Entertainment, 💊 Health, 👕 Clothing, 📦 Other.
 
@@ -219,6 +219,8 @@ How the forecast works: bills (electricity, water, heating, internet, phone, ren
 **⚙️ Settings:** monthly budget, undo last new period, currency (TRY, USD, EUR, GBP or any three-letter code), **Export as CSV** (to Files, opens in Numbers or Excel), delete all data, preview widget, check for updates.
 
 **Widget:** add a Scriptable widget with *Script: Budget Tracker*. Small: what is left, income, expenses and the safe daily amount. Medium/large: also your top expenses and an **➖ Add expense** button. On the Lock Screen: what is left (inline, rectangular) or the share left (circular).
+
+**Home Screen icon:** in Shortcuts, make a shortcut with Scriptable's **Run Script** action, pick *Budget Tracker*, turn on **Show When Run**, then **Add to Home Screen**. Put `expense` or `income` in the action's **Parameter** to open straight into adding an expense or income.
 
 Your data is saved in iCloud Drive → Scriptable → `Budget Tracker.json`, so it is kept when you update the script and shared with your other devices.
 
