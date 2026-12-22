@@ -1,0 +1,58 @@
+  <input type="file" id="file" accept="image/*" style="display:none">
+  <div id="ready"><div class="card">
+    <div id="readyText" style="margin-bottom:14px; color:#ccc"></div>
+    <button id="share" class="primary big">Save to Photos…</button>
+    <button id="download" class="big">Download to Files</button>
+    <button id="readyClose" class="big" style="background:transparent">Back to editing</button>
+  </div></div>
+  <input type="file" id="mfile" accept="image/*" style="display:none">
+  <input type="file" id="mfiles" accept="image/*" multiple style="display:none">
+  <div id="count" class="sheet"><div class="card">
+    <div style="font-weight:600; font-size:17px; margin-bottom:6px">Merge how many photos?</div>
+    <div style="display:flex; gap:8px">
+      <button class="big cnt" data-n="2">2</button><button class="big cnt" data-n="3">3</button><button class="big cnt" data-n="4">4</button><button class="big cnt" data-n="5">5</button><button class="big cnt" data-n="6">6</button>
+    </div>
+    <button id="countClose" class="big" style="background:transparent">Cancel</button>
+  </div></div>
+  <div id="merge">
+    <div class="bar top"><button id="mback">Back</button><div id="mtitle" style="font-weight:600"></div><button id="mdone" class="primary" disabled>Merge</button></div>
+    <div id="mmid"><div id="mbox"><canvas id="mcanvas"></canvas><div id="mslots"></div></div></div>
+    <div id="mhint"></div>
+    <div class="bar mopts"><button id="mlayout"></button><button id="mshape"></button><button id="mborder"></button><button id="mcolor"></button><button id="madd">Add photos</button></div>
+  </div>
+  <input type="file" id="sfiles" accept="image/*" multiple style="display:none">
+  <input type="file" id="bfiles" accept="image/*" multiple style="display:none">
+  <div id="marks"></div>
+  <div id="cropbox"><i data-c="tl"></i><i data-c="tr"></i><i data-c="bl"></i><i data-c="br"></i></div>
+  <div id="info" class="sheet"><div class="card tall">
+    <div id="infoBody"></div>
+    <button id="infoClose" class="big">Close</button>
+  </div></div>
+  <div id="check" class="screen">
+    <div class="bar top"><button id="ckSkip">Close</button><div style="font-weight:600">Check before sharing</div><span style="width:60px"></span></div>
+    <div class="scrollArea">
+      <div style="text-align:center"><canvas id="ckPreview"></canvas></div>
+      <div id="ckVerdict" class="verdict"></div>
+      <div id="ckList"></div>
+      <p class="dim" style="font-size:13px">Faces and private text are blurred so they cannot be read back. Nothing is uploaded: the checks run on this phone (the first check downloads the detectors, about 8 MB, then they are cached).</p>
+    </div>
+    <div class="bar bottomBtns">
+      <button id="ckClean" class="primary big">Clean all & save</button>
+      <button id="ckEdit" class="big">Clean & keep editing</button>
+    </div>
+  </div>
+  <div id="batch" class="screen">
+    <div class="bar top"><button id="bback">Back</button><div style="font-weight:600">Batch</div><span style="width:60px"></span></div>
+    <div class="scrollArea">
+      <button id="bpick" class="big" style="width:100%">Choose photos</button>
+      <div id="bcount" class="dim" style="text-align:center; margin:6px 0 14px"></div>
+      <div class="blabel">Size (longest side)</div><div class="brow" id="bsize"></div>
+      <div class="blabel">JPEG quality</div><div class="brow" id="bq"></div>
+      <div class="blabel">Watermark (optional)</div>
+      <input id="bwm" class="wmText" type="text" placeholder="e.g. COPY, or your name">
+      <div class="brow" id="bwmMode"></div>
+      <div class="blabel">Faces</div><div class="brow" id="bfaces"></div>
+      <p class="dim" style="font-size:13px">Every copy is saved without location or other metadata. Photos stay on your phone.</p>
+    </div>
+    <div class="bar bottomBtns"><div id="bstatus" class="dim" style="text-align:center; min-height:18px"></div><button id="bgo" class="primary big">Process</button></div>
+  </div>
