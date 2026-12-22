@@ -11,7 +11,7 @@
 // Add it as a Home Screen or Lock Screen widget to see what is left.
 // Your data stays in iCloud Drive → Scriptable → "Budget Tracker.json".
 
-const VERSION = "1.1.0"
+const VERSION = "1.2.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/budget-tracker.js"
@@ -335,7 +335,7 @@ async function editEntry(d, t) {
     if (!v) return false
     t.amount = v.amount; t.note = v.note
   } else if (i === 1) {
-    const types = t.type === "out" ? EXPENSE_TYPES : INCOME_TYPES
+    const types = (t.type === "out" ? EXPENSE_TYPES : INCOME_TYPES).filter((x) => !x.hidden)
     const j = await choose("Type", null, types.map((x) => `${x.icon}  ${x.name}`))
     if (j < 0) return false
     t.cat = types[j].id
@@ -350,7 +350,7 @@ async function editEntry(d, t) {
 // ===== SCREENS =====
 
 function addText(row, title, subtitle, opts) {
-  const c = row.addText(title, subtitle)
+  const c = subtitle == null ? row.addText(String(title)) : row.addText(String(title), String(subtitle))
   opts = opts || {}
   if (opts.font) c.titleFont = opts.font
   if (opts.color) c.titleColor = opts.color
@@ -365,8 +365,9 @@ function header(table, title) {
   addText(r, title, null, { font: Font.semiboldSystemFont(15), color: GREY })
   table.addRow(r)
 }
+// Buttons close the table; the screen loop then runs the action.
 function button(row, title, onTap, weight) {
-  const b = row.addButton(title); b.dismissOnTap = false; b.centerAligned(); b.onTap = onTap
+  const b = row.addButton(title); b.dismissOnTap = true; b.centerAligned(); b.onTap = onTap
   if (weight) b.widthWeight = weight
   return b
 }
@@ -396,23 +397,31 @@ async function startNewPeriod(d) {
   return true
 }
 
-async function mainScreen(d) {
-  const table = new UITable(); table.showSeparators = true
-  let index = null // null = the current period
-  const refresh = () => { build(); table.reload() }
+// Screens work as a loop: tapping a button or row closes the table, the
+// action runs (its questions appear on their own), and the table opens again
+// with fresh numbers. Changing a table while it is on screen, from inside
+// its own button, can leave the buttons unresponsive in Scriptable.
+function wait(ms) { return new Promise((r) => Timer.schedule(ms, false, r)) }
+async function safely(action) {
+  try { await action() } catch (e) { await info("Something went wrong", String(e && e.message ? e.message : e)) }
+}
 
-  function build() {
-    table.removeAllRows()
+async function mainScreen(d) {
+  let index = null // null = the current period
+  for (;;) {
+    let next = null
+    const act = (fn) => () => { next = fn }
+    const table = new UITable(); table.showSeparators = true
     if (addMonthlyBudget(d, monthKey(new Date()))) saveData(d)
     const all = periods(d, new Date())
-    if (index !== null && index >= all.length) index = null
+    if (index !== null && index >= all.length - 1) index = null
     const p = all[index === null ? all.length - 1 : index], isCurrent = p.index === all.length - 1
     const tot = periodTotals(d, p), days = periodDays(p, new Date())
 
     const nav = new UITableRow(); nav.height = 50
-    button(nav, p.index > 0 ? "‹" : " ", () => { if (p.index > 0) { index = p.index - 1; refresh() } }, 15)
+    if (p.index > 0) button(nav, "‹", act(() => { index = p.index - 1 }), 15); else addText(nav, " ", null, { weight: 15 })
     addText(nav, periodLabel(p), isCurrent ? null : "earlier period", { font: Font.semiboldSystemFont(17), align: "center", weight: 70, subFont: Font.systemFont(11), subColor: GREY })
-    button(nav, isCurrent ? " " : "›", () => { if (!isCurrent) { index = p.index + 1 === all.length - 1 ? null : p.index + 1; refresh() } }, 15)
+    if (!isCurrent) button(nav, "›", act(() => { index = p.index + 1 }), 15); else addText(nav, " ", null, { weight: 15 })
     table.addRow(nav)
 
     // The remaining budget, large.
@@ -437,20 +446,20 @@ async function mainScreen(d) {
     }
 
     const b1 = new UITableRow(); b1.height = 54
-    button(b1, "➖ Add expense", async () => { if (await addEntry(d, "out", p)) refresh() }, 50)
-    button(b1, "➕ Add income", async () => { if (await addEntry(d, "in", p)) refresh() }, 50)
+    button(b1, "➖ Add expense", act(() => addEntry(d, "out", p)), 50)
+    button(b1, "➕ Add income", act(() => addEntry(d, "in", p)), 50)
     table.addRow(b1)
     const b2 = new UITableRow(); b2.height = 54
-    button(b2, "📊 Analyze", async () => { await analysisScreen(d, p) }, 50)
-    button(b2, "⚙️ Settings", async () => { await settings(d); refresh() }, 50)
+    button(b2, "📊 Analyze", act(() => analysisScreen(d, p)), 50)
+    button(b2, "⚙️ Settings", act(() => settings(d)), 50)
     table.addRow(b2)
     if (isCurrent) {
       const b3 = new UITableRow(); b3.height = 50
-      button(b3, "🔄 New period · reset to 0", async () => { if (await startNewPeriod(d)) { index = null; refresh() } })
+      button(b3, "🔄 New period · reset to 0", act(async () => { if (await startNewPeriod(d)) index = null }))
       table.addRow(b3)
     }
 
-    // The period's entries, newest first.
+    // The period's entries, newest first. Tap one to edit or delete it.
     const list = periodTx(d, p).slice().sort((a, b) => b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1))
     header(table, `Entries · ${periodLabel(p)} (${list.length})`)
     if (!list.length) {
@@ -459,23 +468,27 @@ async function mainScreen(d) {
       table.addRow(r)
     }
     list.forEach((t) => {
-      const ty = typeOf(t), r = new UITableRow(); r.height = 56; r.dismissOnSelect = false
+      const ty = typeOf(t), r = new UITableRow(); r.height = 56
       addText(r, ty.icon, null, { font: Font.systemFont(24), weight: 12, align: "center" })
       addText(r, ty.name, shortDate(t.date) + (t.note ? " · " + t.note : ""), { font: Font.systemFont(16), subFont: Font.systemFont(12), subColor: GREY, weight: 58 })
       addText(r, money(t.type === "in" ? t.amount : -t.amount, true), null, { font: Font.semiboldSystemFont(16), color: t.type === "in" ? GREEN : null, align: "right", weight: 30 })
-      r.onSelect = async () => {
+      r.dismissOnSelect = true
+      r.onSelect = act(async () => {
         const i = await choose(`${ty.icon} ${ty.name} · ${money(t.amount)}`, shortDate(t.date) + (t.note ? " · " + t.note : ""), ["Edit", "Delete"], "Close")
-        if (i === 0 && await editEntry(d, t)) refresh()
+        if (i === 0) await editEntry(d, t)
         if (i === 1 && await confirm("Delete this entry?", `${ty.name} · ${money(t.amount)} · ${shortDate(t.date)}`, "Delete")) {
           d.tx = d.tx.filter((x) => x !== t)
-          saveData(d); refresh()
+          saveData(d)
         }
-      }
+      })
       table.addRow(r)
     })
+
+    await table.present(false)
+    if (!next) return // closed
+    await wait(300) // let the table finish closing
+    await safely(next)
   }
-  build()
-  await table.present(false)
 }
 
 function reportRow(table, cells, opts) {
@@ -544,10 +557,12 @@ async function analysisScreen(d, p) {
     a.recent.forEach((m) => reportRow(t, [periodLabel(m.p).replace(/ (\d{2})(\d{2})$/, " ’$2"), money(m.income), money(m.spent), money(m.left)], { weights: MW, color: [null, null, null, m.left < 0 ? RED : GREEN] }))
   }
 
-  const copy = new UITableRow(); copy.height = 54
-  const cb = button(copy, "Copy report as text", () => { Pasteboard.copyString(reportText(a)); cb.title = "Copied ✓"; t.reload() })
-  t.addRow(copy)
+  let copy = false
+  const cr = new UITableRow(); cr.height = 54
+  button(cr, "Copy report as text", () => { copy = true })
+  t.addRow(cr)
   await t.present(false)
+  if (copy) { Pasteboard.copyString(reportText(a)); await wait(300); await info("Copied", "The report is on the clipboard; paste it anywhere.") }
 }
 function bar(v, max) { const n = max ? Math.round(v / max * 8) : 0; return "▇".repeat(n) || "·" }
 
@@ -589,8 +604,10 @@ async function settings(d) {
   else if (i === 5) await update()
   else if (i === 6) {
     const last = resetsOf(d).pop()
-    if (await confirm("Undo the last new period?", `The period that started on ${dayLabel(last)} is joined back to the one before. No entries are deleted (a carried-over amount stays; delete it from the list if you like).`, "Undo")) {
-      d.resets = resetsOf(d).filter((r) => r !== last); saveData(d)
+    if (await confirm("Undo the last new period?", `The period that started on ${dayLabel(last)} is joined back to the one before. Your entries are kept; only the carried-over amount is removed, since it would count twice.`, "Undo")) {
+      d.resets = resetsOf(d).filter((r) => r !== last)
+      d.tx = d.tx.filter((t) => !(t.cat === "carry" && t.date === last))
+      saveData(d)
     }
   }
 }
@@ -614,7 +631,7 @@ async function askBudget(d, first) {
     else if (isFinite(v)) {
       d.monthlyBudget = v
       // Update this month's automatic entry, or add it.
-      const cur = d.tx.find((t) => t.auto && t.date.startsWith(month))
+      const cur = d.tx.find((t) => t.cat === "budget" && (t.auto || t.date === month + "-01") && t.date.startsWith(month))
       if (cur) cur.amount = v
       else if (!d.resets.length) { d.autoMonths = d.autoMonths.filter((m) => m !== month); addMonthlyBudget(d, month) }
     } else await info("Monthly budget", "Type an amount greater than zero.")
@@ -711,8 +728,12 @@ async function main() {
     return
   }
   if (!d.started) await askBudget(d, true)
+  // From the widget's button (?add=expense) or a Shortcuts parameter
+  // ("expense" or "income"): ask for the entry right away.
   const q = args.queryParameters || {}
-  if (q.add === "expense") await addEntry(d, "out", currentPeriod(d, new Date()))
+  const sp = String(q.add || args.shortcutParameter || (args.plainTexts || [])[0] || "").toLowerCase()
+  if (/expense/.test(sp)) await safely(() => addEntry(d, "out", currentPeriod(d, new Date())))
+  else if (/income/.test(sp)) await safely(() => addEntry(d, "in", currentPeriod(d, new Date())))
   await mainScreen(d)
 }
 
