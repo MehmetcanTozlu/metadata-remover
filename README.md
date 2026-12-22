@@ -1,4 +1,4 @@
-# iPhone Privacy, Reading & Market Scripts
+# iPhone Privacy, Reading, Budget & Market Scripts
 
 A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) scripts for iPhone:
 
@@ -12,6 +12,7 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `news-reader.js` | Latest news for categories you choose, only from hand-picked quality sources. Reader view and widget. |
 | `photo-editor.js` | Full-screen photo editor: draw, blur, pixelate, add text, then save to Photos or Files. |
 | `photo-editor.html` | The photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages: automatic face and private-text blurring, a check before sharing, the photo's metadata, crop, shapes, watermark, merge, screenshot stitching and batch processing. |
+| `budget-tracker.js` | Monthly budget: income and expenses by type, what is left in large type, a spending forecast and report, and a widget. |
 | `story-reader.js` | English short stories for your level (A1–C2), 5–10 minutes each. Tap a word for its meaning; mark stories as read. |
 
 Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
@@ -32,6 +33,7 @@ Everything runs on the device. The photo tools never upload anything; the widget
      ["news-reader.js", "News Reader"],
      ["photo-editor.js", "Photo Editor"],
      ["story-reader.js", "Story Reader"],
+     ["budget-tracker.js", "Budget Tracker"],
    ]
    const fm = FileManager.iCloud()
    for (const [file, name] of scripts) {
@@ -184,6 +186,42 @@ The merged picture is built from the full-resolution photos, up to about 16 mega
 - Photos up to about 16 megapixels (all normal 12 MP iPhone photos) are saved at full resolution; 24/48 MP photos are saved at about 16 MP, Safari's canvas limit. Saved at maximum JPEG quality, with no location or other metadata.
 - `photo-editor.html` is generated from the editor in `photo-editor.js`, the files in `tools/web/` and the metadata parser in `metadata-viewer.js`: after changing any of them, run `python3 tools/build-web-editor.py`. Upload `models/face-detector.onnx` too: the page loads it from the same site.
 
+## Budget Tracker
+
+Run **Budget Tracker** in Scriptable. The first time, enter your **monthly budget** (for example your salary): it is added as income at the start of every month. Leave it empty if you prefer to add income yourself.
+
+The main screen shows the budget period (‹ › switch to earlier periods), then:
+
+- **What is left** in large type (green, or red when you have spent more than your income), and under it, smaller, the month's **Income ↑** and **Expenses ↓**. Every expense is subtracted from income automatically.
+- How much of the budget is spent, the days left and how much you can safely spend per day.
+- **➖ Add expense**: pick the type, type the amount (`250`, `99.90` and `1.250,50` all work) and an optional note. **Save with another date…** for an earlier day.
+- **➕ Add income**: monthly budget, salary, side income, gift or other.
+- **🔄 New period · reset to 0**: start again from zero today, e.g. when your new salary arrives. You can **carry over** what is left (it becomes an income entry in the new period) or start from zero, then enter the new income. Earlier entries are never deleted: earlier periods stay viewable with ‹ and are used in the analysis.
+- The period's entries, newest first. Tap one to edit its amount, note, type or date, or to delete it.
+
+**Budget periods:** until you first tap **New period**, a period is a calendar month and the monthly budget is added on the 1st. From the first reset on, a period runs from one **New period** to the next (for example payday to payday), the monthly budget is no longer added automatically (it is suggested as the income when you start a new period), and the forecast expects a period to last about a month. Entries dated on the day of a reset belong to the new period. **Settings → Undo last “New period”** joins a period back to the one before.
+
+Expense types: 🛒 Groceries, 🍽️ Food & dining, 🚌 Transport, 💡 Electricity, 🚰 Water, 🔥 Heating & gas, 🌐 Internet, 📱 Phone, 🏠 Rent, 🎬 Entertainment, 💊 Health, 👕 Clothing, 📦 Other.
+
+**📊 Analyze** shows a simple report in tables:
+
+| Section | Shows |
+|---|---|
+| In short | Whether you will end the month with money left or overspend, the safe daily amount, bills still to come, your largest expense and the weekday you spend most |
+| Summary | Income, spent so far, left now, average spent a day, bills still expected, expected spending and balance at month end, safe to spend a day |
+| By category | Spent so far, share and expected total for the month per type |
+| By weekday | Average spending per weekday over the last 90 days (bills not counted) |
+| Last 7 days | Spending per day |
+| Months / Periods | Income, spending and savings for the last 6 periods |
+
+How the forecast works: bills (electricity, water, heating, internet, phone, rent) come once a period. One already paid counts as done; one not paid yet is expected at its average over the previous three periods. Everything else continues at this period's daily pace for the days left (in the first week, earlier periods' pace is mixed in). **Copy report as text** copies the report to paste anywhere.
+
+**⚙️ Settings:** monthly budget, undo last new period, currency (TRY, USD, EUR, GBP or any three-letter code), **Export as CSV** (to Files, opens in Numbers or Excel), delete all data, preview widget, check for updates.
+
+**Widget:** add a Scriptable widget with *Script: Budget Tracker*. Small: what is left, income, expenses and the safe daily amount. Medium/large: also your top expenses and an **➖ Add expense** button. On the Lock Screen: what is left (inline, rectangular) or the share left (circular).
+
+Your data is saved in iCloud Drive → Scriptable → `Budget Tracker.json`, so it is kept when you update the script and shared with your other devices.
+
 ## Story Reader
 
 Run **Story Reader** in Scriptable. The first time, choose your level (A1–C2); you can switch level any time with the buttons at the top of the reader.
@@ -227,7 +265,7 @@ Green/red arrows show the change since the previous close. Rates and metals come
 2. Tap **Edit** (top left) → **Add Widget**.
 3. Search for **Scriptable**, pick a size (small, medium or large) and tap **Add Widget**.
 4. While the icons are still jiggling, tap the new widget (or long-press it → **Edit Widget**):
-   - **Script:** Market Widget (or Story Reader / Photo Editor)
+   - **Script:** Market Widget (or Story Reader / Photo Editor / Budget Tracker)
    - **When Interacting:** Run Script
    - **Parameter:** optional, see below
 5. Tap outside the widget, then **Done**.
