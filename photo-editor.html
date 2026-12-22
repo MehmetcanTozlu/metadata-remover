@@ -51,13 +51,68 @@ input[type=range] { flex: 1; min-width: 0; accent-color: #0a84ff; }
 #ready .card, .sheet .card { background: #1c1c1e; width: 100%; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; text-align: center; }
 button.big { padding: 14px; font-size: 17px; }
 #msg button { margin-top: 14px; font-size: 17px; padding: 14px 22px; }
+.home { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; margin: 18px auto 0; }
+#msg .homeBtn { margin: 0; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; font-size: 15px; background: #1c1c1e; border-radius: 14px; }
+.homeBtn .hi { font-size: 24px; width: 32px; text-align: center; flex: none; }
+.homeBtn b { display: block; color: #fff; font-size: 16px; }
+.homeBtn small { display: block; color: #999; font-size: 12px; margin-top: 2px; }
+.tools { justify-content: flex-start; overflow-x: auto; }
+.tool { flex: 1 0 48px; font-size: 11px; }
+.opts.scroll { overflow-x: auto; }
+.opts.wrap { flex-wrap: wrap; row-gap: 8px; }
+.chip { flex: none; padding: 8px 11px; font-size: 14px; border-radius: 18px; white-space: nowrap; }
+.chip.on { background: #fff; color: #000; }
+input.wmText { flex: 1 1 100%; font: 16px -apple-system, sans-serif; border-radius: 10px; border: 0; padding: 10px; background: #2c2c2e; color: #fff; -webkit-user-select: text; user-select: text; }
+.dim { color: #999; }
+#infoBtn { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.6); border: 2px solid #fff; font: italic 700 17px Georgia, serif; z-index: 4; }
+#infoBtn.warn { background: #ff9f0a; }
+#marks { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+#marks .mark { position: absolute; border: 2px dashed #888; pointer-events: auto; border-radius: 4px; }
+#marks .mark.face { border-radius: 50%; }
+#marks .mark.on { border-color: #ff3b30; background: rgba(255,59,48,.15); }
+#marks .mark span { position: absolute; left: 0; top: -18px; font-size: 11px; background: #ff3b30; padding: 1px 4px; border-radius: 4px; white-space: nowrap; }
+#cropbox { position: absolute; display: none; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); z-index: 3; touch-action: none;
+  background-image: linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px);
+  background-size: 33.33% 33.33%; background-position: -1px -1px; }
+#cropbox i { position: absolute; width: 28px; height: 28px; border: 4px solid #fff; }
+#cropbox i[data-c=tl] { left: -6px; top: -6px; border-right: 0; border-bottom: 0; }
+#cropbox i[data-c=tr] { right: -6px; top: -6px; border-left: 0; border-bottom: 0; }
+#cropbox i[data-c=bl] { left: -6px; bottom: -6px; border-right: 0; border-top: 0; }
+#cropbox i[data-c=br] { right: -6px; bottom: -6px; border-left: 0; border-top: 0; }
+.sheet .card.tall { max-height: 86vh; overflow-y: auto; text-align: left; -webkit-user-select: text; user-select: text; }
+.ihead { margin-bottom: 4px; }
+.iline { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid #2c2c2e; }
+.iline small { color: #999; }
+.iline a { color: #0a84ff; }
+.ii { width: 26px; text-align: center; flex: none; font-size: 18px; }
+.ok { color: #30d158; margin: 10px 0; }
+.isec { margin-top: 8px; font-weight: 600; }
+details { background: #2c2c2e; border-radius: 10px; margin: 6px 0; padding: 8px 10px; }
+details table { width: 100%; font-size: 12px; border-collapse: collapse; margin-top: 6px; }
+details td { padding: 3px 4px; vertical-align: top; word-break: break-word; }
+details td:first-child { color: #999; width: 40%; }
+.screen { position: fixed; inset: 0; background: #111; display: none; flex-direction: column; z-index: 14; padding-top: env(safe-area-inset-top); }
+.scrollArea { flex: 1; overflow-y: auto; padding: 10px 16px; -webkit-overflow-scrolling: touch; }
+.bottomBtns { flex-direction: column; align-items: stretch; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+#ckPreview { border-radius: 10px; margin: 6px 0; }
+.verdict { text-align: center; font-weight: 700; font-size: 18px; padding: 12px; border-radius: 12px; background: #2c2c2e; margin: 8px 0; }
+.verdict.ok { background: #1f3d27; color: #30d158; }
+.verdict.warn { background: #45300f; color: #ffb340; }
+.ckrow { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #2c2c2e; }
+.ckv { color: #bbb; font-size: 13px; margin-top: 3px; }
+.cks { font-size: 18px; }
+.ckrow.ok .cks { color: #30d158; } .ckrow.warn .cks { color: #ffb340; }
+.blabel { color: #999; font-size: 13px; margin: 12px 0 6px; }
+.brow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+#toast { z-index: 40; }
+#app.homeMode .bottom, #app.homeMode .top button { visibility: hidden; }
 </style></head><body>
 <div id="app">
   <div class="bar top">
     <div style="display:flex; gap:8px"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
-    <div style="display:flex; gap:8px"><button id="saveFiles">New</button><button id="savePhotos" class="primary">Save</button></div>
+    <div style="display:flex; gap:8px"><button id="saveFiles">Home</button><button id="savePhotos" class="primary">Save</button></div>
   </div>
-  <div id="stage"><div id="msg" style="color:#aaa; text-align:center; padding:20px">Loading…</div><canvas id="c" style="display:none"></canvas><div id="sel"></div><div id="hint"></div></div>
+  <div id="stage"><div id="msg" style="color:#aaa; text-align:center; padding:20px; max-height:100%; overflow:auto">Loading…</div><canvas id="c" style="display:none"></canvas><div id="sel"></div><div id="hint"></div></div>
   <div class="bar bottom">
     <div class="bar opts" id="opts"></div>
     <div class="bar tools">
@@ -91,6 +146,43 @@ button.big { padding: 14px; font-size: 17px; }
     <div id="mhint"></div>
     <div class="bar mopts"><button id="mlayout"></button><button id="mshape"></button><button id="mborder"></button><button id="mcolor"></button><button id="madd">Add photos</button></div>
   </div>
+  <input type="file" id="sfiles" accept="image/*" multiple style="display:none">
+  <input type="file" id="bfiles" accept="image/*" multiple style="display:none">
+  <div id="marks"></div>
+  <div id="cropbox"><i data-c="tl"></i><i data-c="tr"></i><i data-c="bl"></i><i data-c="br"></i></div>
+  <div id="info" class="sheet"><div class="card tall">
+    <div id="infoBody"></div>
+    <button id="infoClose" class="big">Close</button>
+  </div></div>
+  <div id="check" class="screen">
+    <div class="bar top"><button id="ckSkip">Close</button><div style="font-weight:600">Check before sharing</div><span style="width:60px"></span></div>
+    <div class="scrollArea">
+      <div style="text-align:center"><canvas id="ckPreview"></canvas></div>
+      <div id="ckVerdict" class="verdict"></div>
+      <div id="ckList"></div>
+      <p class="dim" style="font-size:13px">Faces and private text are blurred so they cannot be read back. Nothing is uploaded: the checks run on this phone (the first check downloads the detectors, about 8 MB, then they are cached).</p>
+    </div>
+    <div class="bar bottomBtns">
+      <button id="ckClean" class="primary big">Clean all & save</button>
+      <button id="ckEdit" class="big">Clean & keep editing</button>
+    </div>
+  </div>
+  <div id="batch" class="screen">
+    <div class="bar top"><button id="bback">Back</button><div style="font-weight:600">Batch</div><span style="width:60px"></span></div>
+    <div class="scrollArea">
+      <button id="bpick" class="big" style="width:100%">Choose photos</button>
+      <div id="bcount" class="dim" style="text-align:center; margin:6px 0 14px"></div>
+      <div class="blabel">Size (longest side)</div><div class="brow" id="bsize"></div>
+      <div class="blabel">JPEG quality</div><div class="brow" id="bq"></div>
+      <div class="blabel">Watermark (optional)</div>
+      <input id="bwm" class="wmText" type="text" placeholder="e.g. COPY, or your name">
+      <div class="brow" id="bwmMode"></div>
+      <div class="blabel">Faces</div><div class="brow" id="bfaces"></div>
+      <p class="dim" style="font-size:13px">Every copy is saved without location or other metadata. Photos stay on your phone.</p>
+    </div>
+    <div class="bar bottomBtns"><div id="bstatus" class="dim" style="text-align:center; min-height:18px"></div><button id="bgo" class="primary big">Process</button></div>
+  </div>
+
 </div>
 <script>
 var MAX_SIDE = 2048;
@@ -355,7 +447,7 @@ function waitForSave(cb) {
 }
 $('savePhotos').onclick = function () { requestSave('photos'); };
 $('saveFiles').onclick = function () { requestSave('files'); };
-var PHOTO = '', VERSION = "1.8.0";
+var PHOTO = '', VERSION = "1.9.0";
 window.onerror = function (m, src, line) { showStatus('Error: ' + m + ' (line ' + line + ')'); };
 // Started by Scriptable once the editor is on screen (iOS may pause a web view
 // that is not visible yet); the timer is a backup if that call never arrives.
@@ -381,37 +473,483 @@ showStatus('Photo Editor ' + VERSION + ' · starting… ' + (PHOTO ? '' : '(wait
 setTimeout(function () { start(); }, 1500);
 
 // ===== web version (Safari) =====
-var original = null, savedBlob = null, fromMerge = false;
-function pickPhoto() { fromMerge = false; $('file').click(); }
+
+// ----- metadata parser (from metadata-viewer.js) -----
+// ===== PARSER START =====
+
+const TAGS_IFD0 = {
+  0x010e: "ImageDescription", 0x010f: "Make", 0x0110: "Model", 0x0112: "Orientation",
+  0x011a: "XResolution", 0x011b: "YResolution", 0x0128: "ResolutionUnit",
+  0x0131: "Software", 0x0132: "DateTime", 0x013b: "Artist", 0x013c: "HostComputer",
+  0x0100: "ImageWidth", 0x0101: "ImageHeight", 0x0213: "YCbCrPositioning",
+  0x8298: "Copyright", 0x8769: "ExifIFD", 0x8825: "GPSIFD",
+}
+const TAGS_EXIF = {
+  0x829a: "ExposureTime", 0x829d: "FNumber", 0x8822: "ExposureProgram", 0x8827: "ISO",
+  0x9000: "ExifVersion", 0x9003: "DateTimeOriginal", 0x9004: "DateTimeDigitized",
+  0x9010: "OffsetTime", 0x9011: "OffsetTimeOriginal", 0x9012: "OffsetTimeDigitized",
+  0x9201: "ShutterSpeedValue", 0x9202: "ApertureValue", 0x9203: "BrightnessValue",
+  0x9204: "ExposureBias", 0x9207: "MeteringMode", 0x9209: "Flash", 0x920a: "FocalLength",
+  0x9214: "SubjectArea", 0x927c: "MakerNote", 0x9286: "UserComment",
+  0x9290: "SubSecTime", 0x9291: "SubSecTimeOriginal", 0x9292: "SubSecTimeDigitized",
+  0xa000: "FlashpixVersion", 0xa001: "ColorSpace", 0xa002: "PixelWidth", 0xa003: "PixelHeight",
+  0xa217: "SensingMethod", 0xa301: "SceneType", 0xa402: "ExposureMode", 0xa403: "WhiteBalance",
+  0xa405: "FocalLengthIn35mm", 0xa406: "SceneCaptureType", 0xa420: "ImageUniqueID",
+  0xa430: "CameraOwnerName", 0xa431: "BodySerialNumber", 0xa432: "LensSpecification",
+  0xa433: "LensMake", 0xa434: "LensModel", 0xa435: "LensSerialNumber",
+}
+const TAGS_GPS = {
+  0x00: "GPSVersionID", 0x01: "GPSLatitudeRef", 0x02: "GPSLatitude", 0x03: "GPSLongitudeRef",
+  0x04: "GPSLongitude", 0x05: "GPSAltitudeRef", 0x06: "GPSAltitude", 0x07: "GPSTimeStamp",
+  0x0c: "GPSSpeedRef", 0x0d: "GPSSpeed", 0x10: "GPSImgDirectionRef", 0x11: "GPSImgDirection",
+  0x17: "GPSDestBearingRef", 0x18: "GPSDestBearing", 0x1d: "GPSDateStamp",
+  0x1f: "GPSHPositioningError",
+}
+
+// Text that points to AI generation or provenance data.
+const AI_MARKERS = [
+  { re: /compositeWithTrainedAlgorithmicMedia/, label: "IPTC DigitalSourceType: edited with AI" },
+  { re: /(^|[^A-Za-z])trainedAlgorithmicMedia/, label: "IPTC DigitalSourceType: generated by AI" },
+  { re: /algorithmicallyEnhanced/, label: "IPTC DigitalSourceType: algorithmically enhanced" },
+  { re: /c2pa/i, label: "C2PA Content Credentials" },
+  { re: /OpenAI|DALL.E|ChatGPT/, label: "OpenAI" },
+  { re: /Midjourney/i, label: "Midjourney" },
+  { re: /Stable ?Diffusion|ComfyUI|Automatic1111|sd-metadata/i, label: "Stable Diffusion" },
+  { re: /Adobe Firefly|Firefly/, label: "Adobe Firefly" },
+  { re: /Google Imagen|Imagen \d|Gemini|SynthID/, label: "Google AI" },
+  { re: /Grok|xAI/, label: "xAI" },
+]
+
+function u16(b, o, le) { return le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1] }
+function u32(b, o, le) {
+  return le
+    ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0
+    : ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0
+}
+function ascii(b, o, n) {
+  let s = ""
+  for (let i = o; i < o + n && i < b.length; i++) s += String.fromCharCode(b[i])
+  return s
+}
+function latin1(b, start, end) {
+  let s = ""
+  for (let i = start; i < end; i += 8192) {
+    s += String.fromCharCode.apply(null, Array.from(b.subarray(i, Math.min(i + 8192, end))))
+  }
+  return s
+}
+function utf8(b, start, end) {
+  const s = latin1(b, start, end)
+  try { return decodeURIComponent(escape(s)) } catch (e) { return s }
+}
+function cstring(b, o, end) {
+  let e = o
+  while (e < end && b[e] !== 0) e++
+  return { str: utf8(b, o, e), next: e + 1 }
+}
+function fmtNum(x) {
+  if (!isFinite(x)) return String(x)
+  return Number.isInteger(x) ? String(x) : String(Math.round(x * 10000) / 10000)
+}
+
+// ---- TIFF / EXIF ----
+
+const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8 }
+
+function readTagValue(b, t, type, count, entry, le) {
+  const size = TYPE_SIZE[type]
+  if (!size) return { raw: null, text: `(type ${type})` }
+  const total = size * count
+  const p = total <= 4 ? entry + 8 : t + u32(b, entry + 8, le)
+  if (p < 0 || p + total > b.length) return { raw: null, text: "(out of range)" }
+  if (type === 2) {
+    const s = latin1(b, p, p + total).replace(/\0+$/, "").replace(/\0/g, " ").trim()
+    return { raw: s, text: s }
+  }
+  if (type === 7 || type === 1 || type === 6) {
+    if (count > 16) return { raw: null, text: `(${count} bytes)` }
+    const arr = Array.from(b.subarray(p, p + count))
+    return { raw: arr, text: arr.join(" ") }
+  }
+  const vals = []
+  for (let i = 0; i < count && i < 64; i++) {
+    const q = p + i * size
+    if (type === 3) vals.push(u16(b, q, le))
+    else if (type === 8) vals.push((u16(b, q, le) << 16) >> 16)
+    else if (type === 4) vals.push(u32(b, q, le))
+    else if (type === 9) vals.push(u32(b, q, le) | 0)
+    else if (type === 5) { const d = u32(b, q + 4, le); vals.push(d ? u32(b, q, le) / d : 0) }
+    else if (type === 10) { const d = u32(b, q + 4, le) | 0; vals.push(d ? (u32(b, q, le) | 0) / d : 0) }
+    else if (type === 11 || type === 12) {
+      const dv = new DataView(b.buffer, b.byteOffset + q, size)
+      vals.push(type === 11 ? dv.getFloat32(0, le) : dv.getFloat64(0, le))
+    }
+  }
+  return { raw: vals, text: vals.map(fmtNum).join(", ") + (count > 64 ? " …" : "") }
+}
+
+function readIFD(b, t, off, le, names, out, group) {
+  const result = {}
+  if (off <= 0 || t + off + 2 > b.length) return result
+  const p = t + off
+  const n = u16(b, p, le)
+  if (n > 1000) return result
+  for (let i = 0; i < n; i++) {
+    const e = p + 2 + i * 12
+    if (e + 12 > b.length) break
+    const tag = u16(b, e, le)
+    const type = u16(b, e + 2, le)
+    const count = u32(b, e + 4, le)
+    if (tag === 0x8769 || tag === 0x8825) { result[tag] = u32(b, e + 8, le); continue }
+    const name = names[tag] || `Tag 0x${tag.toString(16).padStart(4, "0")}`
+    let v
+    if (tag === 0x927c) v = { raw: null, text: `(${count} bytes, camera maker data)` }
+    else if (tag === 0x9286) v = { raw: null, text: latin1(b, t + u32(b, e + 8, le) + 8, t + u32(b, e + 8, le) + Math.min(count, 200)).replace(/\0/g, "").trim() || `(${count} bytes)` }
+    else v = readTagValue(b, t, type, count, e, le)
+    if (tag === 0x829a && v.raw && v.raw[0] && v.raw[0] < 1) v.text = `1/${Math.round(1 / v.raw[0])} s`
+    out.push({ group, name, value: v.text, raw: v.raw })
+  }
+  return result
+}
+
+function parseTIFF(b, t, rows) {
+  if (t + 8 > b.length) return
+  const bo = ascii(b, t, 2)
+  const le = bo === "II"
+  if (!le && bo !== "MM") return
+  const ifd0 = u32(b, t + 4, le)
+  const ptrs = readIFD(b, t, ifd0, le, TAGS_IFD0, rows, "EXIF")
+  if (ptrs[0x8769]) readIFD(b, t, ptrs[0x8769], le, TAGS_EXIF, rows, "EXIF")
+  if (ptrs[0x8825]) readIFD(b, t, ptrs[0x8825], le, TAGS_GPS, rows, "GPS")
+}
+
+// ---- XMP ----
+
+function parseXMP(xml, rows) {
+  const seen = {}
+  const add = (k, v) => {
+    if (/^(xmlns|rdf|x|xml):/.test(k) || seen[k + v]) return
+    seen[k + v] = 1
+    rows.push({ group: "XMP", name: k, value: v.length > 200 ? v.slice(0, 200) + "…" : v })
+  }
+  let m
+  const attr = /([A-Za-z][\w.-]*:[\w.-]+)\s*=\s*"([^"]*)"/g
+  while ((m = attr.exec(xml))) add(m[1], m[2])
+  const el = /<([A-Za-z][\w.-]*:[\w.-]+)(?:\s[^>]*)?>([^<]+)<\/\1>/g
+  while ((m = el.exec(xml))) if (m[2].trim()) add(m[1], m[2].trim())
+  if (!rows.some((r) => r.group === "XMP")) rows.push({ group: "XMP", name: "XMP packet", value: `(${xml.length} characters)` })
+}
+
+// ---- JPEG ----
+
+function parseJPEG(b, res) {
+  let off = 2
+  while (off + 4 <= b.length) {
+    if (b[off] !== 0xff) break
+    const marker = b[off + 1]
+    if (marker === 0xff) { off++; continue }
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { off += 2; continue }
+    if (marker === 0xda || marker === 0xd9) break
+    const len = u16(b, off + 2, false)
+    const s = off + 4
+    const e = off + 2 + len
+    if (e > b.length) break
+    const head = ascii(b, s, 40)
+    if (marker === 0xe1 && head.startsWith("Exif\0")) {
+      parseTIFF(b, s + 6, res.rows)
+      res.blobs.push([s, e])
+    } else if (marker === 0xe1 && head.startsWith("http://ns.adobe.com/xap/1.0/")) {
+      const x = utf8(b, s + 29, e)
+      parseXMP(x, res.rows)
+      res.blobs.push([s, e])
+    } else if (marker === 0xe1 && head.startsWith("http://ns.adobe.com/xmp/extension/")) {
+      res.rows.push({ group: "XMP", name: "Extended XMP", value: `(${len} bytes)` })
+      res.blobs.push([s, e])
+    } else if (marker === 0xe2 && head.startsWith("ICC_PROFILE")) {
+      if (!res.rows.some((r) => r.name === "ICC color profile")) {
+        const desc = latin1(b, s + 14, e).match(/(Display P3|sRGB[\w -]*|Adobe RGB[\w ()-]*)/)
+        res.rows.push({ group: "Other", name: "ICC color profile", value: desc ? desc[1] : "present" })
+      }
+    } else if (marker === 0xe2 && head.startsWith("MPF")) {
+      res.rows.push({ group: "Other", name: "MPF (extra embedded images)", value: "present (e.g. HDR gain map / depth)" })
+    } else if (marker === 0xeb) {
+      res.rows.push({ group: "C2PA", name: "JUMBF / C2PA segment", value: `(${len} bytes)` })
+      res.blobs.push([s, e])
+    } else if (marker === 0xed) {
+      res.rows.push({ group: "IPTC", name: "Photoshop / IPTC block", value: `(${len} bytes)` })
+      res.blobs.push([s, e])
+    } else if (marker === 0xfe) {
+      res.rows.push({ group: "Other", name: "JPEG comment", value: utf8(b, s, e).slice(0, 200) })
+      res.blobs.push([s, e])
+    } else if (marker >= 0xe0 && marker <= 0xef && marker !== 0xe0) {
+      const name = head.replace(/[^\x20-\x7e].*$/, "") || "unnamed"
+      res.rows.push({ group: "Other", name: `APP${marker - 0xe0} segment`, value: `${name} (${len} bytes)` })
+      res.blobs.push([s, e])
+    }
+    off = e
+  }
+}
+
+// ---- PNG ----
+
+function parsePNG(b, res) {
+  let off = 8
+  while (off + 12 <= b.length) {
+    const len = u32(b, off, false)
+    const type = ascii(b, off + 4, 4)
+    const s = off + 8
+    const e = s + len
+    if (e > b.length) break
+    if (type === "eXIf") { parseTIFF(b, s, res.rows); res.blobs.push([s, e]) }
+    else if (type === "tEXt" || type === "iTXt" || type === "zTXt") {
+      const k = cstring(b, s, e)
+      let value
+      if (type === "tEXt") value = latin1(b, k.next, e)
+      else if (type === "zTXt") value = "(compressed text)"
+      else {
+        const compressed = b[k.next]
+        const lang = cstring(b, k.next + 2, e)
+        const tk = cstring(b, lang.next, e)
+        value = compressed ? "(compressed text)" : utf8(b, tk.next, e)
+      }
+      if (k.str === "XML:com.adobe.xmp" && value[0] !== "(") parseXMP(value, res.rows)
+      else res.rows.push({ group: "PNG text", name: k.str, value: value.length > 300 ? value.slice(0, 300) + "…" : value })
+      res.blobs.push([s, e])
+    } else if (type === "caBX") {
+      res.rows.push({ group: "C2PA", name: "C2PA manifest (caBX)", value: `(${len} bytes)` })
+      res.blobs.push([s, e])
+    } else if (type === "tIME" && len >= 7) {
+      const y = u16(b, s, false)
+      const p2 = (n) => String(n).padStart(2, "0")
+      res.rows.push({ group: "PNG text", name: "Last modified (tIME)", value: `${y}-${p2(b[s + 2])}-${p2(b[s + 3])} ${p2(b[s + 4])}:${p2(b[s + 5])}:${p2(b[s + 6])}` })
+    } else if (type === "iCCP") {
+      res.rows.push({ group: "Other", name: "ICC color profile", value: cstring(b, s, e).str })
+    } else if (type === "IEND") break
+    off = e + 4
+  }
+}
+
+// ---- HEIC / HEIF / AVIF (ISO BMFF) ----
+
+function readN(b, p, n) {
+  if (n === 0) return 0
+  if (n === 4) return u32(b, p, false)
+  if (n === 8) return u32(b, p, false) * 4294967296 + u32(b, p + 4, false)
+  if (n === 2) return u16(b, p, false)
+  return 0
+}
+
+function boxes(b, start, end, cb) {
+  let p = start
+  while (p + 8 <= end) {
+    let size = u32(b, p, false)
+    const type = ascii(b, p + 4, 4)
+    let hdr = 8
+    if (size === 1) { size = readN(b, p + 8, 8); hdr = 16 }
+    else if (size === 0) size = end - p
+    if (size < hdr || p + size > end) break
+    cb(type, p, p + hdr, p + size)
+    p += size
+  }
+}
+
+function parseISOBMFF(b, res) {
+  const items = {}
+  const locs = {}
+  let idat = null
+  boxes(b, 0, b.length, (type, p, s, e) => {
+    if (type === "ftyp") res.format = "HEIF (" + ascii(b, s, 4).trim() + ")"
+    else if (type === "uuid") {
+      res.blobs.push([s, e])
+      if (/c2pa/i.test(latin1(b, s, Math.min(e, s + 200)))) res.rows.push({ group: "C2PA", name: "C2PA manifest (uuid box)", value: `(${e - s} bytes)` })
+    } else if (type === "meta") {
+      boxes(b, s + 4, e, (t2, p2, s2, e2) => {
+        if (t2 === "iinf") {
+          const v = b[s2]
+          const first = s2 + 4 + (v === 0 ? 2 : 4)
+          boxes(b, first, e2, (t3, p3, s3, e3) => {
+            if (t3 !== "infe") return
+            const iv = b[s3]
+            let q = s3 + 4
+            let id, itype = "", ctype = ""
+            if (iv >= 2) {
+              id = iv === 2 ? u16(b, q, false) : u32(b, q, false)
+              q += iv === 2 ? 2 : 4
+              q += 2
+              itype = ascii(b, q, 4); q += 4
+              const nm = cstring(b, q, e3); q = nm.next
+              if (itype === "mime") ctype = cstring(b, q, e3).str
+            } else {
+              id = u16(b, q, false); q += 4
+              const nm = cstring(b, q, e3)
+              ctype = cstring(b, nm.next, e3).str
+              itype = "mime"
+            }
+            items[id] = { type: itype, ctype }
+          })
+        } else if (t2 === "iloc") {
+          const v = b[s2]
+          let q = s2 + 4
+          const offSize = b[q] >> 4, lenSize = b[q] & 15
+          const baseSize = b[q + 1] >> 4, idxSize = v === 1 || v === 2 ? b[q + 1] & 15 : 0
+          q += 2
+          const count = v < 2 ? u16(b, q, false) : u32(b, q, false)
+          q += v < 2 ? 2 : 4
+          for (let i = 0; i < count && q < e2; i++) {
+            const id = v < 2 ? u16(b, q, false) : u32(b, q, false)
+            q += v < 2 ? 2 : 4
+            let method = 0
+            if (v === 1 || v === 2) { method = u16(b, q, false) & 15; q += 2 }
+            q += 2
+            const base = readN(b, q, baseSize); q += baseSize
+            const ec = u16(b, q, false); q += 2
+            const ext = []
+            for (let j = 0; j < ec; j++) {
+              q += idxSize
+              const eo = readN(b, q, offSize); q += offSize
+              const el = readN(b, q, lenSize); q += lenSize
+              ext.push([base + eo, el])
+            }
+            locs[id] = { method, ext }
+          }
+        } else if (t2 === "idat") idat = s2
+      })
+    }
+  })
+  for (const id in items) {
+    const it = items[id]
+    const loc = locs[id]
+    if (!loc || !loc.ext.length) continue
+    const origin = loc.method === 1 ? idat || 0 : 0
+    const [o, l] = loc.ext[0]
+    const s = origin + o
+    const e = Math.min(b.length, s + (l || b.length - s))
+    if (s >= b.length) continue
+    if (it.type === "Exif") {
+      parseTIFF(b, s + 4 + u32(b, s, false), res.rows)
+      res.blobs.push([s, e])
+    } else if (it.type === "mime" && /xml|xmp/i.test(it.ctype)) {
+      parseXMP(utf8(b, s, e), res.rows)
+      res.blobs.push([s, e])
+    } else if (/c2pa/i.test(it.type + it.ctype)) {
+      res.rows.push({ group: "C2PA", name: "C2PA manifest (item)", value: `(${e - s} bytes)` })
+      res.blobs.push([s, e])
+    }
+  }
+}
+
+// ---- summary ----
+
+function gpsDecimal(rows, name, refName) {
+  const r = rows.find((x) => x.name === name)
+  if (!r || !Array.isArray(r.raw) || r.raw.length < 3) return null
+  const [d, m, s] = r.raw
+  let v = d + m / 60 + s / 3600
+  const ref = rows.find((x) => x.name === refName)
+  if (ref && /^[SW]/.test(ref.value)) v = -v
+  return v
+}
+
+function summarize(res) {
+  const rows = res.rows
+  const get = (...names) => {
+    for (const n of names) {
+      const r = rows.find((x) => x.name === n || x.name.endsWith(":" + n))
+      if (r && r.value) return r.value
+    }
+    return null
+  }
+  const lat = gpsDecimal(rows, "GPSLatitude", "GPSLatitudeRef")
+  const lon = gpsDecimal(rows, "GPSLongitude", "GPSLongitudeRef")
+  const make = get("Make"), model = get("Model")
+
+  let text = ""
+  for (const [s, e] of res.blobs) text += latin1(res.bytes, s, Math.min(e, s + 2000000)) + "\n"
+  const ai = []
+  for (const mk of AI_MARKERS) if (mk.re.test(text) && !ai.includes(mk.label)) ai.push(mk.label)
+
+  return {
+    location: lat !== null && lon !== null ? `${fmtNum(lat)}, ${fmtNum(lon)}` : null,
+    date: get("DateTimeOriginal", "DateCreated", "CreateDate", "DateTime", "Last modified (tIME)"),
+    device: make || model ? [make, model].filter(Boolean).join(" ") : null,
+    lens: get("LensModel"),
+    software: get("Software", "CreatorTool", "HostComputer"),
+    owner: get("CameraOwnerName", "BodySerialNumber", "Artist"),
+    ai: ai.length ? ai.join("; ") : null,
+    count: rows.length,
+  }
+}
+
+function parseMetadata(bytes) {
+  const res = { format: "Unknown", size: bytes.length, rows: [], blobs: [], bytes }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) { res.format = "JPEG"; parseJPEG(bytes, res) }
+  else if (bytes[0] === 0x89 && ascii(bytes, 1, 3) === "PNG") { res.format = "PNG"; parsePNG(bytes, res) }
+  else if (ascii(bytes, 4, 4) === "ftyp") parseISOBMFF(bytes, res)
+  res.summary = summarize(res)
+  delete res.bytes
+  return res
+}
+
+
+// ----- core.js -----
+var original = null, savedBlob = null, photoKind = 'Edited', photoFile = null, photoMeta = null, metaPromise = null;
+var geoPrev = null, pickNext = null;
+function srcW(o) { return o.naturalWidth || o.width; }
+function srcH(o) { return o.naturalHeight || o.height; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+
+// Choose one photo; "next" gets the file instead of the editor.
+function pickPhoto(next) { pickNext = typeof next === 'function' ? next : null; $('file').click(); }
+$('file').onchange = function () {
+  var f = this.files && this.files[0], next = pickNext; this.value = ''; pickNext = null;
+  if (!f) return;
+  if (next) next(f); else openFile(f, { kind: 'Edited', meta: true });
+};
+
+var HOME = [
+  ['✎', 'Edit a photo', 'Draw, blur, crop, arrows, text, watermark', 'pickPhoto()'],
+  ['🛡', 'Check before sharing', 'Finds location, faces and private text, then cleans them', 'startCheck()'],
+  ['▦', 'Merge photos', 'Put 2–6 photos together in one picture', 'askCount()'],
+  ['⇣', 'Stitch screenshots', 'Join scrolling screenshots into one long image', 'startStitch()'],
+  ['❏', 'Batch', 'Clean, resize or watermark many photos at once', 'startBatch()']
+];
 function welcome() {
-  c.style.display = 'none';
+  c.style.display = 'none'; $('infoBtn').style.display = 'none'; $('app').classList.add('homeMode');
   var m = $('msg'); m.style.display = 'block';
-  m.innerHTML = '<div style="font-size:20px; color:#fff; font-weight:600">Photo Editor</div>' +
-    '<div style="margin-top:6px">Draw, blur, pixelate or add text.<br>Saved photos keep full quality and contain no location or other metadata.</div>' +
-    '<div style="display:flex; flex-direction:column; gap:10px; width:270px; margin:20px auto 0">' +
-    '<button class="primary big" style="margin:0" onclick="pickPhoto()">✎  Edit a photo</button>' +
-    '<button class="big" style="margin:0" onclick="askCount()">▦  Merge photos</button></div>' +
-    '<div style="margin-top:12px; font-size:13px">Merge puts 2–6 photos together in one picture.</div>';
+  m.innerHTML = '<div style="font-size:22px; color:#fff; font-weight:700">Photo Editor</div>' +
+    '<div style="margin-top:6px; font-size:13px">Everything happens on your phone; photos are never uploaded.<br>Saved photos keep full quality and contain no location or other metadata.</div>' +
+    '<div class="home">' + HOME.map(function (h) {
+      return '<button class="homeBtn" onclick="' + h[3] + '"><span class="hi">' + h[0] + '</span><span><b>' + h[1] + '</b><small>' + h[2] + '</small></span></button>';
+    }).join('') + '</div><div style="font-size:12px; margin-top:10px">Photo Editor ' + VERSION + '</div>';
 }
 function goHome() {
   if (base && ops.length && !confirm('Discard this photo and its edits?')) return;
-  base = null; ops = []; redoStack = []; dragText = null; fromMerge = false;
+  base = null; ops = []; redoStack = []; dragText = null; geoPrev = null; photoFile = null; photoMeta = null;
   $('undo').disabled = $('redo').disabled = true;
+  if (typeof setTool === 'function') setTool('pen');
   welcome();
 }
-$('file').onchange = function () { var f = this.files && this.files[0]; this.value = ''; if (f) openFile(f); };
-function openFile(f) {
+
+// Open a photo (a File or Blob) in the editor. o.kind names saved copies,
+// o.meta reads its metadata for the info panel, o.done runs once it is shown.
+function openFile(f, o) {
+  o = o || {};
+  photoKind = o.kind || 'Edited'; photoFile = o.meta ? f : null; photoMeta = null; metaPromise = null;
+  $('infoBtn').style.display = 'none'; $('infoBtn').classList.remove('warn');
   showStatus('Opening photo…');
   c.style.display = 'none';
   var img = new Image();
   img.onload = function () {
     if (original && original.src) URL.revokeObjectURL(original.src);
-    original = img; ops = []; redoStack = []; dragText = null;
+    original = img; ops = []; redoStack = []; dragText = null; geoPrev = null;
     showStatus('Drawing ' + img.naturalWidth + '×' + img.naturalHeight + '…');
     if (!setup(img, [MAX_SIDE, 1600, 1200, 800])) { showStatus('Could not draw this photo: the browser ran out of memory.'); return; }
-    $('msg').style.display = 'none'; c.style.display = '';
+    $('msg').style.display = 'none'; c.style.display = ''; $('app').classList.remove('homeMode');
     state.textSize = Math.round(c.width / 14);
     render(); setTool('pen');
+    $('infoBtn').style.display = '';
+    if (o.meta) readMeta(f);
+    if (o.done) o.done();
   };
   img.onerror = function () { showStatus('Could not open this file. Choose a photo (JPEG, HEIC or PNG).'); };
   img.src = URL.createObjectURL(f);
@@ -434,8 +972,8 @@ function layerCanvas() {
 
 // Full-resolution photo with the edits drawn on top. Safari allows canvases up
 // to about 16.7 megapixels, so only larger photos (24/48 MP) are scaled down.
-function exportFull(cb) {
-  var w = original.naturalWidth, h = original.naturalHeight;
+function fullCanvas() {
+  var w = srcW(original), h = srcH(original);
   var k = Math.min(1, Math.sqrt(16500000 / (w * h)));
   var o = document.createElement('canvas');
   o.width = Math.round(w * k); o.height = Math.round(h * k);
@@ -443,13 +981,18 @@ function exportFull(cb) {
   g.drawImage(original, 0, 0, o.width, o.height);
   var L = layerCanvas();
   if (L) { g.imageSmoothingQuality = 'high'; g.drawImage(L, 0, 0, o.width, o.height); L.width = L.height = 1; }
+  return o;
+}
+function exportFull(cb) {
+  var o = fullCanvas();
   o.toBlob(function (b) { var size = [o.width, o.height]; o.width = o.height = 1; cb(b, size); }, 'image/jpeg', 1.0);
 }
 
-function fileName() {
+function stamp() {
   var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
-  return (fromMerge ? 'Merged ' : 'Edited ') + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '.' + p(d.getMinutes()) + '.' + p(d.getSeconds()) + '.jpg';
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '.' + p(d.getMinutes()) + '.' + p(d.getSeconds());
 }
+function fileName() { return photoKind + ' ' + stamp() + '.jpg'; }
 function download(file) {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = file.name;
@@ -457,6 +1000,18 @@ function download(file) {
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
 }
 
+// The save sheet, shared by the editor and Batch: share needs a tap.
+var readyFiles = [];
+function showReady(files, text, backLabel) {
+  readyFiles = files;
+  $('readyText').textContent = text;
+  $('share').textContent = files.length > 1 ? 'Save ' + files.length + ' photos to Photos…' : 'Save to Photos…';
+  $('download').textContent = files.length > 1 ? 'Download all to Files' : 'Download to Files';
+  $('share').style.display = navigator.canShare && navigator.canShare({ files: files }) ? '' : 'none';
+  $('readyClose').textContent = backLabel || 'Back to editing';
+  $('ready').style.display = 'flex';
+  $('toast').style.display = 'none';
+}
 requestSave = function () {
   if (!base || !original) return;
   toast('Preparing…');
@@ -464,23 +1019,690 @@ requestSave = function () {
     exportFull(function (blob, size) {
       if (!blob) { toast('Could not save'); return; }
       savedBlob = new File([blob], fileName(), { type: 'image/jpeg' });
-      $('readyText').textContent = size[0] + ' × ' + size[1] + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB · no metadata';
-      $('share').style.display = navigator.canShare && navigator.canShare({ files: [savedBlob] }) ? '' : 'none';
-      $('ready').style.display = 'flex';
-      $('toast').style.display = 'none';
+      showReady([savedBlob], size[0] + ' × ' + size[1] + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB · no metadata');
     });
   }, 30);
 };
-// Sharing must start from a tap, so it is its own button.
 $('share').onclick = function () {
-  navigator.share({ files: [savedBlob] }).then(function () { $('ready').style.display = 'none'; toast('Done ✓'); })
+  navigator.share({ files: readyFiles }).then(function () { $('ready').style.display = 'none'; toast('Done ✓'); })
     .catch(function (e) { if (e && e.name !== 'AbortError') toast('Could not share: ' + e.message); });
 };
-$('download').onclick = function () { download(savedBlob); $('ready').style.display = 'none'; };
+$('download').onclick = function () {
+  readyFiles.forEach(function (f, i) { setTimeout(function () { download(f); }, i * 700); });
+  $('ready').style.display = 'none';
+};
 $('readyClose').onclick = function () { $('ready').style.display = 'none'; };
 $('savePhotos').onclick = function () { requestSave(); };
 $('saveFiles').onclick = goHome;
 
+// Small helpers for the extra screens.
+function show(id, on) { $(id).style.display = on ? 'flex' : 'none'; }
+function loadImage(file) {
+  return new Promise(function (ok, fail) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () { ok(img); setTimeout(function () { URL.revokeObjectURL(url); }, 0); };
+    img.onerror = function () { URL.revokeObjectURL(url); fail(new Error('Could not open ' + (file.name || 'a photo'))); };
+    img.src = url;
+  });
+}
+function canvasBlob(o, type, q) { return new Promise(function (ok) { o.toBlob(ok, type || 'image/jpeg', q == null ? 1.0 : q); }); }
+function chip(label, on, onclick, cls) {
+  var b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : '') + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = onclick; return b;
+}
+
+// ----- meta.js -----
+// The ⓘ button in the corner of the photo lists everything stored in the file:
+// location, date, device, names and every other tag.
+(function () {
+  var b = document.createElement('button');
+  b.id = 'infoBtn'; b.textContent = 'i'; b.setAttribute('aria-label', 'Photo information'); b.style.display = 'none';
+  b.onclick = function () { showInfo(); };
+  $('stage').appendChild(b);
+})();
+
+function readMeta(f) {
+  metaPromise = f.arrayBuffer().then(function (buf) {
+    var res = parseMetadata(new Uint8Array(buf));
+    res.name = f.name || ''; res.type = f.type || ''; res.lastModified = f.lastModified;
+    res.people = metaPeople(res.rows);
+    if (photoFile === f) { photoMeta = res; $('infoBtn').classList.toggle('warn', !!res.summary.location); }
+    return res;
+  }).catch(function () { return null; });
+  return metaPromise;
+}
+
+// Names of people stored in the file (author, owner, people tagged in XMP/IPTC).
+function metaPeople(rows) {
+  var out = [];
+  rows.forEach(function (r) {
+    if (/(^|:)(Artist|CameraOwnerName|OwnerName|Creator|By-line|Author|XPAuthor|PersonInImage|Name|Credit|Copyright|Rights|Writer-Editor|Contact)$/i.test(r.name) && r.value && out.indexOf(r.value) < 0) out.push(r.value);
+  });
+  return out;
+}
+function metaLatLon(res) {
+  var lat = gpsDecimal(res.rows, 'GPSLatitude', 'GPSLatitudeRef'), lon = gpsDecimal(res.rows, 'GPSLongitude', 'GPSLongitudeRef');
+  return lat !== null && lon !== null ? [lat, lon] : null;
+}
+function metaRow(name) { return photoMeta && photoMeta.rows.filter(function (r) { return r.name === name; })[0]; }
+
+function infoLine(icon, label, value, extra) {
+  return '<div class="iline"><span class="ii">' + icon + '</span><div><small>' + label + '</small><div>' + value + '</div>' + (extra || '') + '</div></div>';
+}
+function showInfo() {
+  var box = $('infoBody'), h = '';
+  var size = original ? srcW(original) + ' × ' + srcH(original) : '';
+  if (!photoFile) {
+    h = '<p>This picture was made here (' + esc(photoKind.toLowerCase()) + '), so it has no metadata. ' + esc(size) + '</p>';
+  } else if (!photoMeta) {
+    h = '<p>Reading…</p>';
+    if (metaPromise) metaPromise.then(function () { if ($('info').style.display === 'flex') showInfo(); });
+  } else {
+    var m = photoMeta, s = m.summary, ll = metaLatLon(m);
+    h += '<div class="ihead"><b>' + esc(m.name || 'Photo') + '</b><br><small>' + esc(m.format) + ' · ' + kbText(m.size) + ' · ' + esc(size) + '</small></div>';
+    if (ll) {
+      var alt = metaRow('GPSAltitude');
+      h += infoLine('📍', 'Location', ll[0].toFixed(6) + ', ' + ll[1].toFixed(6) + (alt ? ' · ' + esc(alt.value) + ' m' : ''),
+        '<a href="https://maps.apple.com/?ll=' + ll[0].toFixed(6) + ',' + ll[1].toFixed(6) + '&q=Photo" target="_blank" rel="noopener">Show on map</a>');
+    } else {
+      h += infoLine('📍', 'Location', 'None', '<small class="dim">When a photo is chosen from the Photos library, iOS may leave its location out. Photos chosen from Files keep it.</small>');
+    }
+    h += infoLine('🕒', 'Date taken', s.date ? esc(s.date) : 'None');
+    h += infoLine('📱', 'Device', s.device ? esc(s.device) + (s.lens ? '<br><small>' + esc(s.lens) + '</small>' : '') : 'None');
+    h += infoLine('👤', 'Names', m.people.length ? m.people.map(esc).join('<br>') : 'None');
+    if (s.software) h += infoLine('💻', 'Software', esc(s.software));
+    if (s.ai) h += infoLine('🤖', 'AI / provenance', esc(s.ai));
+    h += '<div class="ok">Saved copies contain none of this.</div>';
+    if (m.rows.length) {
+      var groups = {};
+      m.rows.forEach(function (r) { (groups[r.group] = groups[r.group] || []).push(r); });
+      h += '<div class="isec">All metadata (' + m.rows.length + ')</div>';
+      Object.keys(groups).forEach(function (g) {
+        h += '<details' + (g === 'GPS' ? ' open' : '') + '><summary>' + esc(g) + ' <span class="dim">' + groups[g].length + '</span></summary><table>';
+        groups[g].forEach(function (r) { h += '<tr><td>' + esc(r.name) + '</td><td>' + esc(String(r.value).slice(0, 400)) + '</td></tr>'; });
+        h += '</table></details>';
+      });
+    } else h += '<p class="dim">No metadata in this file.</p>';
+  }
+  box.innerHTML = h;
+  show('info', true);
+}
+function kbText(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+$('infoClose').onclick = function () { show('info', false); };
+$('info').onclick = function (e) { if (e.target === this) show('info', false); };
+
+// ----- regions.js -----
+// Extra edit types. render() replays every edit through apply(), so new kinds
+// of edits plug in here.
+var EXTRA_OPS = {};
+var baseApply = apply;
+apply = function (op) { var f = EXTRA_OPS[op.t]; if (f) f(op); else baseApply(op); };
+
+// Hide an area (a face, a number) so it cannot be read back: shrink it to a
+// few pixels, then scale it up again (blur) or keep the blocks (pixelate).
+function hideRegion(g, src, r, mode, shape) {
+  var x = Math.max(0, Math.floor(r.x)), y = Math.max(0, Math.floor(r.y));
+  var w = Math.min(src.width - x, Math.ceil(r.w + (r.x - x))), h = Math.min(src.height - y, Math.ceil(r.h + (r.y - y)));
+  if (w < 2 || h < 2) return;
+  // Faces: a few blocks across. Text: blocks as tall as half a line, so no
+  // letter survives.
+  var short = Math.min(w, h), cells = shape === 'oval' ? (mode === 'pix' ? 8 : 5) : (mode === 'pix' ? 2 : 1.5);
+  var tw = Math.max(1, Math.round(w / short * cells)), th = Math.max(1, Math.round(h / short * cells));
+  var t = document.createElement('canvas'); t.width = tw; t.height = th;
+  var tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high';
+  if (mode === 'pix') tg.drawImage(src, x, y, w, h, 0, 0, tw, th);
+  else {
+    // Two steps down keep it smooth; a slightly larger area hides the edge.
+    var m = document.createElement('canvas'); m.width = Math.max(1, Math.round(w / 4)); m.height = Math.max(1, Math.round(h / 4));
+    var mg = m.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(src, x, y, w, h, 0, 0, m.width, m.height);
+    tg.drawImage(m, 0, 0, tw, th);
+    mg.clearRect(0, 0, m.width, m.height); mg.drawImage(t, 0, 0, m.width, m.height); t = m;
+  }
+  g.save();
+  g.beginPath();
+  if (shape === 'oval') g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  else g.rect(x, y, w, h);
+  g.clip();
+  g.imageSmoothingEnabled = mode !== 'pix';
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(t, 0, 0, t.width, t.height, x, y, w, h);
+  g.restore();
+}
+// One edit for many areas, so a single Undo brings them all back.
+EXTRA_OPS.hides = function (op) {
+  op.items.forEach(function (it) { hideRegion(ctx, c, { x: it.rect[0], y: it.rect[1], w: it.rect[2], h: it.rect[3] }, it.mode, it.shape); });
+};
+// A face box from the detector, grown to cover hair, ears and chin.
+function faceArea(f) { return [f.x - f.w * 0.18, f.y - f.h * 0.28, f.w * 1.36, f.h * 1.45]; }
+function textArea(t) { var p = t.h * 0.25; return [t.x - p, t.y - p, t.w + 2 * p, t.h + 2 * p]; }
+
+// ----- detect.js -----
+// On-device detection, CPU only (WebAssembly, no GPU needed).
+// Faces: YuNet (OpenCV Zoo, MIT), a 230 KB model in models/, run with
+// ONNX Runtime Web. Text: Tesseract.js (Apache-2.0). Both libraries are
+// downloaded from jsDelivr the first time and then cached by Safari; the
+// photo itself never leaves the phone.
+var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
+var FACE_MODEL = 'models/face-detector.onnx';
+var FACE_MIN_SCORE = 0.7;
+
+function loadScript(src) {
+  return new Promise(function (ok, fail) {
+    var s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous';
+    s.onload = ok; s.onerror = function () { s.remove(); fail(new Error('Could not load the detector. Connect to the internet once and try again.')); };
+    document.head.appendChild(s);
+  });
+}
+
+var facePromise = null;
+function faceModel() {
+  if (!facePromise) {
+    facePromise = loadScript(ORT_BASE + 'ort.wasm.min.js').then(function () {
+      ort.env.wasm.wasmPaths = ORT_BASE;
+      ort.env.wasm.numThreads = 1;
+      return ort.InferenceSession.create(FACE_MODEL, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    });
+    facePromise.catch(function () { facePromise = null; });
+  }
+  return facePromise;
+}
+
+// The model looks at 640×640. The whole picture is checked first, then four
+// overlapping quarters, so small faces in group photos are found too.
+function detectFaces(src) {
+  return faceModel().then(function (sess) {
+    var W = src.width, H = src.height, views = [{ x: 0, y: 0, w: W, h: H }];
+    if (Math.max(W, H) > 800) {
+      var tw = W * 0.6, th = H * 0.6;
+      [0, 1].forEach(function (i) { [0, 1].forEach(function (j) { views.push({ x: i * (W - tw), y: j * (H - th), w: tw, h: th }); }); });
+    }
+    var all = [];
+    return views.reduce(function (p, v) {
+      return p.then(function () { return runFaceModel(sess, src, v).then(function (r) { all = all.concat(r); }); });
+    }, Promise.resolve()).then(function () { return suppress(all); });
+  });
+}
+function runFaceModel(sess, src, v) {
+  var S = 640, k = S / Math.max(v.w, v.h);
+  var t = document.createElement('canvas'); t.width = S; t.height = S;
+  var g = t.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+  g.drawImage(src, v.x, v.y, v.w, v.h, 0, 0, v.w * k, v.h * k);
+  var d = g.getImageData(0, 0, S, S).data, n = S * S, input = new Float32Array(3 * n);
+  for (var i = 0; i < n; i++) { input[i] = d[i * 4 + 2]; input[n + i] = d[i * 4 + 1]; input[2 * n + i] = d[i * 4]; } // BGR, 0–255
+  t.width = t.height = 1;
+  return sess.run({ input: new ort.Tensor('float32', input, [1, 3, S, S]) }).then(function (out) {
+    var res = [];
+    [8, 16, 32].forEach(function (st) {
+      var cls = out['cls_' + st].data, obj = out['obj_' + st].data, bb = out['bbox_' + st].data, cols = S / st;
+      for (var idx = 0; idx < cls.length; idx++) {
+        var score = Math.sqrt(Math.min(1, Math.max(0, cls[idx])) * Math.min(1, Math.max(0, obj[idx])));
+        if (score < FACE_MIN_SCORE) continue;
+        var row = Math.floor(idx / cols), col = idx % cols;
+        var cx = (col + bb[idx * 4]) * st, cy = (row + bb[idx * 4 + 1]) * st;
+        var w = Math.exp(bb[idx * 4 + 2]) * st, h = Math.exp(bb[idx * 4 + 3]) * st;
+        var x0 = (cx - w / 2) / k, y0 = (cy - h / 2) / k;
+        res.push({ x: v.x + x0, y: v.y + y0, w: w / k, h: h / k, score: score });
+      }
+    });
+    return res;
+  });
+}
+// Keep the best box where boxes overlap.
+function suppress(list) {
+  list.sort(function (a, b) { return b.score - a.score; });
+  var keep = [];
+  list.forEach(function (a) {
+    for (var i = 0; i < keep.length; i++) {
+      var b = keep[i], ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)), iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      var inter = ix * iy, small = Math.min(a.w * a.h, b.w * b.h);
+      if (inter / (a.w * a.h + b.w * b.h - inter) > 0.3 || inter / small > 0.6) return;
+    }
+    keep.push(a);
+  });
+  return keep;
+}
+
+// ---- text ----
+var ocrPromise = null;
+function ocrWorker() {
+  if (!ocrPromise) {
+    ocrPromise = loadScript(TESS_URL).then(function () { return Tesseract.createWorker('eng'); });
+    ocrPromise.catch(function () { ocrPromise = null; });
+  }
+  return ocrPromise;
+}
+// Lines of text with the box of every word, in the coordinates of src.
+function readText(src) {
+  return ocrWorker().then(function (w) { return w.recognize(src, {}, { blocks: true }); }).then(function (r) {
+    var lines = [];
+    (r.data.blocks || []).forEach(function (b) {
+      (b.paragraphs || []).forEach(function (p) {
+        (p.lines || []).forEach(function (l) {
+          var words = (l.words || []).filter(function (wd) { return wd.text && wd.text.trim(); });
+          if (words.length) lines.push(words.map(function (wd) { return { text: wd.text.trim(), box: wd.bbox }; }));
+        });
+      });
+    });
+    return lines;
+  });
+}
+
+function digitsOf(s) { return s.replace(/\D/g, ''); }
+function luhn(s) {
+  var d = digitsOf(s), sum = 0;
+  for (var i = 0; i < d.length; i++) { var x = +d[d.length - 1 - i]; if (i % 2) { x *= 2; if (x > 9) x -= 9; } sum += x; }
+  return d.length >= 13 && d.length <= 19 && sum % 10 === 0;
+}
+function trIdOk(s) {
+  var d = digitsOf(s).split('').map(Number);
+  if (d.length !== 11 || !d[0]) return false;
+  var odd = d[0] + d[2] + d[4] + d[6] + d[8], even = d[1] + d[3] + d[5] + d[7];
+  return ((odd * 7 - even) % 10 + 10) % 10 === d[9] && (odd + even + d[9]) % 10 === d[10];
+}
+// What counts as private text. Earlier patterns win where matches overlap.
+var SENSITIVE = [
+  { type: 'Email', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g },
+  { type: 'IBAN', re: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\b/g },
+  { type: 'Card number', re: /\b(?:\d[ -]?){12,18}\d\b/g, ok: luhn },
+  { type: 'ID number', re: /\b[1-9]\d{10}\b/g, ok: trIdOk },
+  { type: 'Phone number', re: /(?:\+|\b)\d[\d ().-]{7,}\d\b/g, ok: function (s) { var n = digitsOf(s).length; return n >= 10 && n <= 13; } },
+  { type: 'Licence plate', re: /\b(?:0[1-9]|[1-7]\d|8[01]) ?[A-Z]{1,3} ?\d{2,4}\b/g },
+  { type: 'Licence plate', re: /\b[A-Z]{2}-\d{3}-[A-Z]{2}\b|\b[A-Z]{2}\d{2} ?[A-Z]{3}\b/g }
+];
+// Private text found in the lines, with one box per match.
+function findSensitive(lines) {
+  var found = [];
+  lines.forEach(function (words) {
+    var text = '', starts = [];
+    words.forEach(function (w, i) { if (i) text += ' '; starts.push(text.length); text += w.text; });
+    var taken = [];
+    SENSITIVE.forEach(function (p) {
+      p.re.lastIndex = 0;
+      var m;
+      while ((m = p.re.exec(text))) {
+        var a = m.index, b = a + m[0].length;
+        if (p.ok && !p.ok(m[0])) continue;
+        if (taken.some(function (t) { return a < t[1] && b > t[0]; })) continue;
+        taken.push([a, b]);
+        var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+        words.forEach(function (w, i) {
+          var ws = starts[i], we = ws + w.text.length;
+          if (ws < b && we > a) { x0 = Math.min(x0, w.box.x0); y0 = Math.min(y0, w.box.y0); x1 = Math.max(x1, w.box.x1); y1 = Math.max(y1, w.box.y1); }
+        });
+        if (x1 > x0) found.push({ type: p.type, text: m[0], x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+      }
+    });
+  });
+  return found;
+}
+// Hide all but the start and end, for showing what was found.
+function maskText(s) { return s.length <= 4 ? '••••' : s.slice(0, 2) + s.slice(2, -2).replace(/[^ ]/g, '•') + s.slice(-2); }
+
+// Text is read from a sharper copy than the working canvas (screenshots at
+// full size); boxes come back in working-canvas coordinates.
+function detectText() {
+  var k = Math.min(1, 2600 / Math.max(srcW(original), srcH(original)));
+  var t = document.createElement('canvas'); t.width = Math.round(srcW(original) * k); t.height = Math.round(srcH(original) * k);
+  t.getContext('2d').drawImage(original, 0, 0, t.width, t.height);
+  var back = c.width / t.width;
+  return readText(t).then(function (lines) {
+    t.width = t.height = 1;
+    return findSensitive(lines).map(function (f) { f.x *= back; f.y *= back; f.w *= back; f.h *= back; return f; });
+  });
+}
+
+// ----- tools.js -----
+// Extra editor tools: Auto (find faces and private text), Shapes (arrow, box,
+// highlighter, numbers), Mark (watermark) and Crop (crop.js).
+var EXTRA_TOOLS = {}, activeExtra = null;
+var baseSetTool = setTool;
+setTool = function (t) {
+  if (activeExtra && activeExtra !== t && EXTRA_TOOLS[activeExtra].close) EXTRA_TOOLS[activeExtra].close();
+  activeExtra = EXTRA_TOOLS[t] ? t : null;
+  var o = $('opts'); o.className = 'bar opts';
+  if (!EXTRA_TOOLS[t]) return baseSetTool(t);
+  tool = t; dragText = null;
+  document.querySelectorAll('.tool').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+  o.innerHTML = '';
+  $('hint').textContent = '';
+  EXTRA_TOOLS[t].open(o);
+};
+(function () {
+  var bar = document.querySelector('.tools'), after = bar.querySelector('[data-t="blur"]');
+  var add = [['auto', '☺', 'Auto'], ['shape', '➚', 'Shapes'], ['crop', '⛶', 'Crop'], ['wm', '©', 'Mark']];
+  add.forEach(function (a, i) {
+    var b = document.createElement('button'); b.className = 'tool'; b.dataset.t = a[0];
+    b.innerHTML = '<b>' + a[1] + '</b>' + a[2];
+    b.onclick = function () { closeText(); setTool(a[0]); };
+    if (i === 0) after.insertAdjacentElement('afterend', b); else bar.appendChild(b);
+  });
+})();
+function hint(t) { $('hint').textContent = t; }
+function swatches(o, colors, cur, pick) {
+  colors.forEach(function (col) {
+    var b = document.createElement('button'); b.className = 'sw' + (col === cur ? ' on' : ''); b.style.background = col;
+    b.onclick = function () { pick(col); }; o.appendChild(b);
+  });
+}
+function slider(o, min, max, val, input) {
+  var r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = max; r.value = val;
+  r.oninput = function () { input(+r.value); }; o.appendChild(r); return r;
+}
+
+// ---- marks over the photo (found faces and text) ----
+var marks = [];
+function placeMarks() {
+  var layer = $('marks'); layer.innerHTML = '';
+  if (!marks.length || c.style.display === 'none') return;
+  var r = c.getBoundingClientRect(), st = $('stage').getBoundingClientRect(), k = r.width / c.width;
+  marks.forEach(function (m) {
+    var d = document.createElement('div'); d.className = 'mark' + (m.on ? ' on' : '') + (m.kind === 'face' ? ' face' : '');
+    d.style.left = (r.left - st.left + m.rect[0] * k) + 'px'; d.style.top = (r.top - st.top + m.rect[1] * k) + 'px';
+    d.style.width = m.rect[2] * k + 'px'; d.style.height = m.rect[3] * k + 'px';
+    if (m.label) d.innerHTML = '<span>' + esc(m.label) + '</span>';
+    d.onclick = function () { m.on = !m.on; placeMarks(); updateHideButton(); };
+    layer.appendChild(d);
+  });
+}
+function clearMarks() { marks = []; placeMarks(); }
+window.addEventListener('resize', function () { setTimeout(placeMarks, 50); });
+
+// ---- Auto ----
+var autoMode = 'blur', autoBusy = false;
+function updateHideButton() {
+  var b = $('autoHide'); if (!b) return;
+  var n = marks.filter(function (m) { return m.on; }).length;
+  b.textContent = 'Hide ' + n; b.disabled = !n;
+}
+function addMarks(list, kind) {
+  marks = marks.filter(function (m) { return m.kind !== kind; });
+  list.forEach(function (f) {
+    marks.push({ kind: kind, on: true, rect: kind === 'face' ? faceArea(f) : textArea(f), label: kind === 'face' ? '' : f.type });
+  });
+  placeMarks(); updateHideButton();
+}
+function runAuto(kind) {
+  if (autoBusy || !base) return;
+  autoBusy = true;
+  hint(kind === 'face' ? 'Finding faces… (the first time this downloads the detector, about 3 MB)' : 'Reading text… (the first time this downloads about 5 MB; can take 10–20 s)');
+  var p = kind === 'face' ? detectFaces(base) : detectText();
+  p.then(function (list) {
+    addMarks(list, kind);
+    hint(list.length ? (kind === 'face' ? list.length + ' face' + (list.length > 1 ? 's' : '') + ' found' : list.length + ' private item' + (list.length > 1 ? 's' : '') + ' found') + ' · tap a box to skip it'
+      : kind === 'face' ? 'No faces found' : 'No phone numbers, emails, IBANs, ID numbers or plates found');
+  }).catch(function (e) { hint(e.message || 'Could not run the detector'); })
+    .then(function () { autoBusy = false; });
+}
+function hideMarked() {
+  var items = marks.filter(function (m) { return m.on; }).map(function (m) {
+    return { rect: m.rect.map(Math.round), mode: autoMode, shape: m.kind === 'face' ? 'oval' : 'rect' };
+  });
+  if (!items.length) return;
+  push({ t: 'hides', items: items });
+  clearMarks(); updateHideButton(); toast('Hidden ✓');
+}
+EXTRA_TOOLS.auto = {
+  open: function (o) {
+    o.classList.add('scroll');
+    o.appendChild(chip('☺ Faces', false, function () { runAuto('face'); }));
+    o.appendChild(chip('Aa Text', false, function () { runAuto('text'); }));
+    var m = chip(autoMode === 'blur' ? 'Blur' : 'Pixelate', false, function () { autoMode = autoMode === 'blur' ? 'pix' : 'blur'; m.textContent = autoMode === 'blur' ? 'Blur' : 'Pixelate'; });
+    o.appendChild(m);
+    var h = chip('Hide 0', false, hideMarked, 'primary'); h.id = 'autoHide'; o.appendChild(h);
+    updateHideButton();
+    hint(marks.length ? 'Tap a box to skip it' : 'Find faces, or phone numbers, emails, IBANs, ID numbers and plates');
+    placeMarks();
+  },
+  close: function () { clearMarks(); }
+};
+
+// ---- Shapes ----
+var shapeKind = 'arrow', shapeColor = '#ff3b30', shapeSize = 6, shapeCur = null, shapeSnap = null;
+function drawArrow(g, a, b, color, w) {
+  var ang = Math.atan2(b[1] - a[1], b[0] - a[0]), head = Math.max(w * 4, 14);
+  g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = w; g.lineCap = 'round';
+  var ex = b[0] - Math.cos(ang) * head * 0.8, ey = b[1] - Math.sin(ang) * head * 0.8;
+  g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(ex, ey); g.stroke();
+  g.beginPath(); g.moveTo(b[0], b[1]);
+  g.lineTo(b[0] - Math.cos(ang - 0.45) * head, b[1] - Math.sin(ang - 0.45) * head);
+  g.lineTo(b[0] - Math.cos(ang + 0.45) * head, b[1] - Math.sin(ang + 0.45) * head);
+  g.closePath(); g.fill(); g.restore();
+}
+EXTRA_OPS.arrow = function (op) { drawArrow(ctx, op.a, op.b, op.color, op.w); };
+EXTRA_OPS.box = function (op) {
+  ctx.save(); ctx.strokeStyle = op.color; ctx.lineWidth = op.w; ctx.lineJoin = 'round';
+  ctx.strokeRect(op.rect[0], op.rect[1], op.rect[2], op.rect[3]); ctx.restore();
+};
+EXTRA_OPS.hl = function (op) {
+  ctx.save(); strokePath(ctx, op.pts); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.45;
+  ctx.lineCap = 'butt'; ctx.strokeStyle = op.color; ctx.lineWidth = op.w; ctx.stroke(); ctx.restore();
+};
+EXTRA_OPS.num = function (op) {
+  ctx.save(); ctx.beginPath(); ctx.arc(op.x, op.y, op.r, 0, Math.PI * 2); ctx.fillStyle = op.color; ctx.fill();
+  ctx.lineWidth = Math.max(2, op.r / 8); ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.fillStyle = /^#(ffffff|ffcc00|34c759)$/.test(op.color) ? '#000' : '#fff';
+  ctx.font = 'bold ' + Math.round(op.r * 1.2) + 'px -apple-system, Helvetica, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(op.n), op.x, op.y + op.r * 0.05); ctx.restore();
+};
+EXTRA_TOOLS.shape = {
+  open: function (o) {
+    o.classList.add('scroll');
+    [['arrow', '➚ Arrow'], ['box', '▭ Box'], ['hl', '▬ Marker'], ['num', '① Number']].forEach(function (k) {
+      o.appendChild(chip(k[1], shapeKind === k[0], function () { shapeKind = k[0]; if (k[0] === 'hl' && shapeColor === '#ff3b30') shapeColor = '#ffcc00'; setTool('shape'); }));
+    });
+    swatches(o, COLORS, shapeColor, function (col) { shapeColor = col; setTool('shape'); });
+    slider(o, 2, 24, shapeSize, function (v) { shapeSize = v; }).style.minWidth = '90px';
+    hint({ arrow: 'Drag to draw an arrow', box: 'Drag to draw a box', hl: 'Paint over text to highlight it', num: 'Tap to place numbers 1, 2, 3…' }[shapeKind]);
+  }
+};
+c.addEventListener('pointerdown', function (e) {
+  if (tool !== 'shape' || !base) return;
+  var p = pt(e), s = scale(), w = shapeSize * s;
+  if (shapeKind === 'num') {
+    var n = 1; ops.forEach(function (op) { if (op.t === 'num') n++; });
+    push({ t: 'num', x: p[0], y: p[1], n: n, r: Math.max(12, w * 3), color: shapeColor });
+    return;
+  }
+  shapeSnap = document.createElement('canvas'); shapeSnap.width = c.width; shapeSnap.height = c.height;
+  shapeSnap.getContext('2d').drawImage(c, 0, 0);
+  shapeCur = shapeKind === 'hl' ? { t: 'hl', pts: [p], color: shapeColor, w: w * 4 } : { t: shapeKind, a: p, b: p, color: shapeColor, w: w };
+});
+c.addEventListener('pointermove', function (e) {
+  if (!shapeCur) return;
+  var p = pt(e);
+  if (shapeCur.t === 'hl') shapeCur.pts.push(p); else shapeCur.b = p;
+  if (shapeCur.t === 'box') { var a = shapeCur.a; shapeCur.rect = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])]; }
+  ctx.drawImage(shapeSnap, 0, 0); apply(shapeCur);
+});
+function endShape() {
+  if (!shapeCur) return;
+  var op = shapeCur; shapeCur = null; shapeSnap.width = shapeSnap.height = 1; shapeSnap = null;
+  var big = op.t === 'hl' ? op.pts.length > 1 : Math.hypot(op.b[0] - op.a[0], op.b[1] - op.a[1]) > 6;
+  if (!big) { render(); return; }
+  if (op.t === 'box') { delete op.a; delete op.b; }
+  push(op);
+}
+c.addEventListener('pointerup', endShape);
+c.addEventListener('pointercancel', endShape);
+
+// ---- Mark (watermark) ----
+// Size is a share of the picture width, so Batch can use the same settings
+// on photos of any size.
+function drawWatermark(g, W, H, wm) {
+  if (!wm.text) return;
+  var size = Math.max(10, W * wm.rel);
+  g.save();
+  g.font = 'bold ' + size + 'px -apple-system, Helvetica, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.globalAlpha = wm.alpha;
+  var dark = wm.color === '#000000';
+  var stamp = function (x, y) {
+    g.lineWidth = Math.max(1, size / 12); g.strokeStyle = dark ? 'rgba(255,255,255,.6)' : 'rgba(0,0,0,.45)';
+    g.strokeText(wm.text, x, y); g.fillStyle = wm.color; g.fillText(wm.text, x, y);
+  };
+  if (wm.mode === 'tile') {
+    var tw = g.measureText(wm.text).width + size * 2.5, th = size * 4;
+    g.translate(W / 2, H / 2); g.rotate(-Math.PI / 6);
+    var R = Math.hypot(W, H) / 2;
+    for (var y = -R, row = 0; y <= R; y += th, row++) for (var x = -R + (row % 2) * tw / 2; x <= R; x += tw) stamp(x, y);
+  } else if (wm.mode === 'corner') {
+    g.textAlign = 'right'; g.textBaseline = 'bottom'; stamp(W - size * 0.8, H - size * 0.6);
+  } else stamp(W / 2, H / 2);
+  g.restore();
+}
+EXTRA_OPS.wm = function (op) { drawWatermark(ctx, c.width, c.height, op); };
+var wmSettings = { text: '', mode: 'tile', color: '#ffffff', alpha: 0.35, rel: 0.045 };
+var wmTimer = null;
+function wmOp() { for (var i = ops.length - 1; i >= 0; i--) if (ops[i].t === 'wm') return ops[i]; return null; }
+function wmUpdate() {
+  clearTimeout(wmTimer);
+  wmTimer = setTimeout(function () {
+    var op = wmOp();
+    if (!wmSettings.text) { if (op) { ops.splice(ops.indexOf(op), 1); render(); } return; }
+    if (op) { Object.assign(op, wmSettings); render(); } else push(Object.assign({ t: 'wm' }, wmSettings));
+  }, 120);
+}
+EXTRA_TOOLS.wm = {
+  open: function (o) {
+    o.classList.add('wrap');
+    var cur = wmOp(); if (cur) Object.assign(wmSettings, { text: cur.text, mode: cur.mode, color: cur.color, alpha: cur.alpha, rel: cur.rel });
+    var inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Watermark text, e.g. COPY or your name'; inp.value = wmSettings.text;
+    inp.className = 'wmText'; inp.oninput = function () { wmSettings.text = inp.value.trim(); wmUpdate(); };
+    o.appendChild(inp);
+    [['tile', 'Tiled'], ['corner', 'Corner'], ['center', 'Center']].forEach(function (m) {
+      o.appendChild(chip(m[1], wmSettings.mode === m[0], function () { wmSettings.mode = m[0]; wmUpdate(); setTool('wm'); }));
+    });
+    swatches(o, ['#ffffff', '#000000', '#ff3b30'], wmSettings.color, function (col) { wmSettings.color = col; wmUpdate(); setTool('wm'); });
+    var l1 = document.createElement('small'); l1.textContent = 'Size'; l1.className = 'dim'; o.appendChild(l1);
+    slider(o, 15, 120, Math.round(wmSettings.rel * 1000), function (v) { wmSettings.rel = v / 1000; wmUpdate(); });
+    var l2 = document.createElement('small'); l2.textContent = 'Opacity'; l2.className = 'dim'; o.appendChild(l2);
+    slider(o, 10, 90, Math.round(wmSettings.alpha * 100), function (v) { wmSettings.alpha = v / 100; wmUpdate(); });
+    hint('Useful on ID copies: write who it is for, e.g. "Only for X Bank, 2026"');
+  }
+};
+
+// ----- crop.js -----
+// Crop, rotate and flip. They change the picture's size, so they are applied
+// at full resolution right away (with the edits so far drawn in) and the
+// result becomes the new photo. Undo brings back the state before the last one.
+var crop = null, cropRatio = 0;
+var RATIOS = [['Free', 0], ['1:1', 1], ['4:5', 4 / 5], ['3:4', 3 / 4], ['9:16', 9 / 16], ['16:9', 16 / 9]];
+
+function bake(make) {
+  toast('Applying…');
+  setTimeout(function () {
+    var full = fullCanvas(), k = full.width / c.width;
+    var out = make(full, k);
+    full.width = full.height = 1;
+    geoPrev = { original: original, ops: ops, redo: redoStack };
+    original = out; ops = []; redoStack = []; dragText = null; crop = null;
+    if (!setup(out, [MAX_SIDE, 1600, 1200, 800])) { toast('Not enough memory'); return; }
+    render(); $('toast').style.display = 'none';
+    if (tool === 'crop') setTool('crop');
+  }, 30);
+}
+function restoreGeo() {
+  var p = geoPrev; geoPrev = null; crop = null;
+  original = p.original;
+  setup(original, [MAX_SIDE, 1600, 1200, 800]);
+  ops = p.ops; redoStack = p.redo; render();
+  if (tool === 'crop') setTool('crop');
+}
+var baseUndo = $('undo').onclick;
+$('undo').onclick = function () { if (ops.length) baseUndo(); else if (geoPrev) restoreGeo(); };
+var baseRender = render;
+render = function () { baseRender(); if (base && geoPrev && !ops.length) $('undo').disabled = false; };
+
+function rotate(dir) {
+  bake(function (full) {
+    var o = document.createElement('canvas'); o.width = full.height; o.height = full.width;
+    var g = o.getContext('2d'); g.translate(o.width / 2, o.height / 2); g.rotate(dir * Math.PI / 2);
+    g.drawImage(full, -full.width / 2, -full.height / 2); return o;
+  });
+}
+function flip() {
+  bake(function (full) {
+    var o = document.createElement('canvas'); o.width = full.width; o.height = full.height;
+    var g = o.getContext('2d'); g.translate(o.width, 0); g.scale(-1, 1); g.drawImage(full, 0, 0); return o;
+  });
+}
+function applyCrop() {
+  if (!crop) return;
+  var r = crop;
+  if (r.x < 1 && r.y < 1 && Math.abs(r.w - c.width) < 1 && Math.abs(r.h - c.height) < 1) { toast('Drag the corners first'); return; }
+  bake(function (full, k) {
+    var o = document.createElement('canvas'); o.width = Math.max(1, Math.round(r.w * k)); o.height = Math.max(1, Math.round(r.h * k));
+    o.getContext('2d').drawImage(full, r.x * k, r.y * k, r.w * k, r.h * k, 0, 0, o.width, o.height); return o;
+  });
+}
+
+// The largest centred rectangle of the chosen shape.
+function fitCrop() {
+  var W = c.width, H = c.height;
+  if (!cropRatio) { crop = { x: 0, y: 0, w: W, h: H }; return; }
+  var w = W, h = w / cropRatio;
+  if (h > H) { h = H; w = h * cropRatio; }
+  crop = { x: (W - w) / 2, y: (H - h) / 2, w: w, h: h };
+}
+function placeCrop() {
+  var box = $('cropbox');
+  if (!crop || tool !== 'crop') { box.style.display = 'none'; return; }
+  var r = c.getBoundingClientRect(), st = $('stage').getBoundingClientRect(), k = r.width / c.width;
+  box.style.display = 'block';
+  box.style.left = (r.left - st.left + crop.x * k) + 'px'; box.style.top = (r.top - st.top + crop.y * k) + 'px';
+  box.style.width = crop.w * k + 'px'; box.style.height = crop.h * k + 'px';
+}
+window.addEventListener('resize', function () { setTimeout(placeCrop, 50); });
+
+EXTRA_TOOLS.crop = {
+  open: function (o) {
+    o.classList.add('scroll');
+    RATIOS.forEach(function (q) { o.appendChild(chip(q[0], cropRatio === q[1], function () { cropRatio = q[1]; fitCrop(); setTool('crop'); })); });
+    o.appendChild(chip('⟲', false, function () { rotate(-1); }));
+    o.appendChild(chip('⟳', false, function () { rotate(1); }));
+    o.appendChild(chip('⇋', false, flip));
+    o.appendChild(chip('Apply', false, applyCrop, 'primary'));
+    if (!crop || crop.x + crop.w > c.width + 1 || crop.y + crop.h > c.height + 1) fitCrop();
+    hint('Drag the corners or move the frame · ⟲ ⟳ rotate · ⇋ mirror');
+    placeCrop();
+  },
+  close: function () { crop = null; placeCrop(); }
+};
+
+// Dragging the frame (move) or a corner (resize, keeping the shape if one is chosen).
+var cropDrag = null;
+$('cropbox').addEventListener('pointerdown', function (e) {
+  e.preventDefault(); e.stopPropagation();
+  try { this.setPointerCapture(e.pointerId); } catch (err) {}
+  cropDrag = { corner: e.target.dataset.c || '', x: e.clientX, y: e.clientY, start: Object.assign({}, crop) };
+});
+$('cropbox').addEventListener('pointermove', function (e) {
+  if (!cropDrag) return;
+  var s = scale(), dx = (e.clientX - cropDrag.x) * s, dy = (e.clientY - cropDrag.y) * s, a = cropDrag.start, W = c.width, H = c.height, MIN = 24 * s;
+  if (!cropDrag.corner) {
+    crop.x = Math.max(0, Math.min(W - a.w, a.x + dx)); crop.y = Math.max(0, Math.min(H - a.h, a.y + dy));
+  } else {
+    var cn = cropDrag.corner, left = cn.indexOf('l') >= 0, top = cn.indexOf('t') >= 0;
+    var ax = left ? a.x + a.w : a.x, ay = top ? a.y + a.h : a.y; // fixed corner
+    var px = (left ? a.x : a.x + a.w) + dx, py = (top ? a.y : a.y + a.h) + dy;
+    px = Math.max(0, Math.min(W, px)); py = Math.max(0, Math.min(H, py));
+    var w = Math.max(MIN, Math.abs(px - ax)), h = Math.max(MIN, Math.abs(py - ay));
+    if (cropRatio) {
+      if (w / h > cropRatio) w = h * cropRatio; else h = w / cropRatio;
+      var maxW = left ? ax : W - ax, maxH = top ? ay : H - ay;
+      if (w > maxW) { w = maxW; h = w / cropRatio; }
+      if (h > maxH) { h = maxH; w = h * cropRatio; }
+    } else {
+      w = Math.min(w, left ? ax : W - ax); h = Math.min(h, top ? ay : H - ay);
+    }
+    crop = { x: left ? ax - w : ax, y: top ? ay - h : ay, w: w, h: h };
+  }
+  placeCrop();
+});
+$('cropbox').addEventListener('pointerup', function () { cropDrag = null; });
+$('cropbox').addEventListener('pointercancel', function () { cropDrag = null; });
+
+// ----- merge.js -----
 // ===== Merge photos =====
 // Rows of boxes for each photo count; the first layout is the default.
 var LAYOUTS = { 2: [[2], [1, 1]], 3: [[1, 2], [2, 1], [3], [1, 1, 1]], 4: [[2, 2], [1, 3], [3, 1], [4]], 5: [[2, 3], [3, 2]], 6: [[3, 3], [2, 2, 2]] };
@@ -671,8 +1893,8 @@ $('mdone').onclick = function () {
       o.toBlob(function (blob) {
         o.width = o.height = 1;
         if (!blob) { toast('Could not merge'); drawMerge(); return; }
-        closeMerge(); fromMerge = true;
-        openFile(blob);
+        closeMerge();
+        openFile(blob, { kind: 'Merged' });
         setTimeout(function () { toast('Merged ✓ Edit it or tap Save'); }, 400);
       }, 'image/jpeg', 1.0);
       return;
@@ -689,5 +1911,279 @@ $('mdone').onclick = function () {
   })();
 };
 
+// ----- stitch.js -----
+// Stitch screenshots: join scrolling screenshots into one long image. The
+// status bar and fixed bars at the top and bottom are kept only once, and the
+// part two screenshots share is found by comparing rows of pixels.
+var SIG_W = 48;
+
+function startStitch() { $('sfiles').click(); }
+$('sfiles').onchange = function () {
+  var files = Array.prototype.slice.call(this.files || []); this.value = '';
+  if (files.length < 2) { if (files.length) toast('Choose at least 2 screenshots'); return; }
+  stitch(files);
+};
+
+// A row signature: every row averaged into SIG_W columns, in grey. Pixels are
+// read directly: letting the browser shrink the picture would also blur rows
+// together, and the rows must stay exact for the overlap to line up.
+function signature(img, W0) {
+  var hs = Math.round(img.naturalHeight * W0 / img.naturalWidth), W = Math.round(W0);
+  var t = document.createElement('canvas'), STRIP = 256; t.width = W; t.height = STRIP;
+  var g = t.getContext('2d'), out = new Float32Array(SIG_W * hs), bin = new Int32Array(W);
+  for (var x = 0; x < W; x++) bin[x] = Math.min(SIG_W - 1, Math.floor(x * SIG_W / W));
+  var per = W / SIG_W;
+  for (var y0 = 0; y0 < hs; y0 += STRIP) {
+    var n = Math.min(STRIP, hs - y0);
+    g.clearRect(0, 0, W, STRIP);
+    g.drawImage(img, 0, y0 * img.naturalHeight / hs, img.naturalWidth, n * img.naturalHeight / hs, 0, 0, W, n);
+    var d = g.getImageData(0, 0, W, n).data;
+    for (var y = 0; y < n; y++) {
+      var o = (y0 + y) * SIG_W, row = y * W * 4;
+      for (x = 0; x < W; x++) { var i = row + x * 4; out[o + bin[x]] += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; }
+      for (var k = 0; k < SIG_W; k++) out[o + k] /= per;
+    }
+  }
+  t.width = t.height = 1;
+  return { rows: hs, v: out };
+}
+// Half the rows (each the average of two), for a fast first search.
+function halve(sg) {
+  var rows = Math.floor(sg.rows / 2), v = new Float32Array(SIG_W * rows);
+  for (var y = 0; y < rows; y++) for (var k = 0; k < SIG_W; k++) v[y * SIG_W + k] = (sg.v[2 * y * SIG_W + k] + sg.v[(2 * y + 1) * SIG_W + k]) / 2;
+  return { rows: rows, v: v };
+}
+function rowDiff(a, ya, b, yb) {
+  var s = 0, oa = ya * SIG_W, ob = yb * SIG_W;
+  for (var i = 0; i < SIG_W; i++) s += Math.abs(a.v[oa + i] - b.v[ob + i]);
+  return s / SIG_W;
+}
+// Rows that stay the same at the top (header) and bottom (footer) of both.
+function fixedBars(a, b) {
+  var n = Math.min(a.rows, b.rows), cap = Math.floor(n * 0.3), h = 0, f = 0;
+  while (h < cap && rowDiff(a, h, b, h) < 2) h++;
+  while (f < cap && rowDiff(a, a.rows - 1 - f, b, b.rows - 1 - f) < 2) f++;
+  return [h, f];
+}
+// Where b's content starts inside a's content (null if they do not overlap).
+function findShift(a, b, h, f, from, to, step) {
+  var Ca = a.rows - h - f, Cb = b.rows - h - f, minOv = Math.max(8, Math.round(Math.min(Ca, Cb) * 0.04));
+  var best = null, bestCost = 1e9;
+  from = Math.max(1, from); to = Math.min(Ca - minOv, to);
+  for (var s = from; s <= to; s++) {
+    var L = Math.min(Ca - s, Cb), cost = 0, n = 0;
+    for (var j = 0; j < L; j += step) { cost += rowDiff(a, h + s + j, b, h + j); n++; }
+    cost /= n;
+    if (cost < bestCost) { bestCost = cost; best = s; }
+  }
+  return bestCost < 4 ? best : null;
+}
+function stitch(files) {
+  toast('Stitching ' + files.length + ' screenshots…');
+  var imgs = [];
+  files.reduce(function (p, f) { return p.then(function () { return loadImage(f).then(function (im) { imgs.push(im); }); }); }, Promise.resolve())
+    .then(function () {
+      var W0 = imgs[0].naturalWidth;
+      var full = imgs.map(function (im) { return signature(im, W0); });
+      var half = full.map(halve);
+      // Each picture contributes rows [start, end) in W0-wide units.
+      var parts = imgs.map(function (im, i) { return { img: im, start: 0, end: full[i].rows }; });
+      for (var i = 0; i < imgs.length - 1; i++) {
+        var a = full[i], b = full[i + 1], bars = fixedBars(a, b), h = bars[0], f = bars[1];
+        if (a.rows - h - f < 40 || b.rows - h - f < 40) continue; // nearly identical: keep both whole
+        var ha = half[i], hb = half[i + 1];
+        var coarse = findShift(ha, hb, Math.floor(h / 2), Math.floor(f / 2), 1, 1e9, 2);
+        var s = coarse === null ? null : findShift(a, b, h, f, coarse * 2 - 3, coarse * 2 + 3, 1);
+        if (s === null) continue; // no shared part: stack them
+        parts[i].end = Math.min(parts[i].end, h + s);
+        parts[i + 1].start = h;
+      }
+      var total = parts.reduce(function (t, p) { return t + (p.end - p.start); }, 0);
+      var k = Math.min(1, Math.sqrt(16500000 / (W0 * total)), 16384 / total);
+      var o = document.createElement('canvas'); o.width = Math.round(W0 * k); o.height = Math.round(total * k);
+      var g = o.getContext('2d'); g.imageSmoothingQuality = 'high';
+      var y = 0;
+      parts.forEach(function (p) {
+        var sc = p.img.naturalWidth / W0, hRows = p.end - p.start;
+        g.drawImage(p.img, 0, p.start * sc, p.img.naturalWidth, hRows * sc, 0, Math.round(y * k), o.width, Math.round((y + hRows) * k) - Math.round(y * k));
+        y += hRows;
+      });
+      imgs.forEach(function (im) { im.src = ''; });
+      return canvasBlob(o, 'image/png').then(function (blob) {
+        o.width = o.height = 1;
+        openFile(blob, { kind: 'Stitched', done: function () { toast('Stitched ' + files.length + ' ✓'); } });
+      });
+    })
+    .catch(function (e) { toast(e.message || 'Could not stitch'); });
+}
+
+// ----- batch.js -----
+// Batch: clean (no metadata), resize, watermark and blur faces on many photos.
+var B = { files: [], size: 0, q: 1.0, faces: false, wm: { text: '', mode: 'corner', color: '#ffffff', alpha: 0.5, rel: 0.035 }, busy: false };
+var SIZES = [['Original', 0], ['4096 px', 4096], ['2048 px', 2048], ['1080 px', 1080]];
+var QUALITY = [['Maximum', 1.0], ['High', 0.9], ['Smaller', 0.8]];
+
+function startBatch() { B.files = []; drawBatch(); show('batch', true); }
+$('bback').onclick = function () { if (B.busy) return; show('batch', false); };
+$('bfiles').onchange = function () {
+  var f = Array.prototype.slice.call(this.files || []); this.value = '';
+  if (f.length) { B.files = f; drawBatch(); }
+};
+function chips(box, list, cur, pick) {
+  box.innerHTML = '';
+  list.forEach(function (it) { box.appendChild(chip(it[0], cur === it[1], function () { pick(it[1]); drawBatch(); })); });
+}
+function drawBatch() {
+  $('bcount').textContent = B.files.length ? B.files.length + ' photo' + (B.files.length > 1 ? 's' : '') + ' selected' : 'No photos selected';
+  chips($('bsize'), SIZES, B.size, function (v) { B.size = v; });
+  chips($('bq'), QUALITY, B.q, function (v) { B.q = v; });
+  chips($('bwmMode'), [['Corner', 'corner'], ['Tiled', 'tile'], ['Center', 'center']], B.wm.mode, function (v) { B.wm.mode = v; });
+  chips($('bfaces'), [['Off', false], ['Blur faces', true]], B.faces, function (v) { B.faces = v; });
+  $('bwm').value = B.wm.text;
+  $('bgo').disabled = !B.files.length || B.busy;
+  $('bgo').textContent = B.files.length ? 'Process ' + B.files.length + ' photo' + (B.files.length > 1 ? 's' : '') : 'Process';
+}
+$('bwm').oninput = function () { B.wm.text = this.value.trim(); };
+$('bpick').onclick = function () { $('bfiles').click(); };
+
+function outName(f, i) {
+  var n = (f.name || 'Photo ' + (i + 1)).replace(/\.[^.]+$/, '');
+  return n + ' clean.jpg';
+}
+function processOne(f, i) {
+  return loadImage(f).then(function (img) {
+    var w = img.naturalWidth, h = img.naturalHeight;
+    var k = B.size ? Math.min(1, B.size / Math.max(w, h)) : 1;
+    k = Math.min(k, Math.sqrt(16500000 / (w * h)));
+    var o = document.createElement('canvas'); o.width = Math.round(w * k); o.height = Math.round(h * k);
+    var g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, o.width, o.height);
+    img.src = '';
+    var step = Promise.resolve();
+    if (B.faces) {
+      step = step.then(function () {
+        var dk = Math.min(1, 1600 / Math.max(o.width, o.height));
+        var d = document.createElement('canvas'); d.width = Math.round(o.width * dk); d.height = Math.round(o.height * dk);
+        d.getContext('2d').drawImage(o, 0, 0, d.width, d.height);
+        return detectFaces(d).then(function (faces) {
+          d.width = d.height = 1;
+          faces.forEach(function (fc) {
+            var r = faceArea(fc).map(function (v) { return v / dk; });
+            hideRegion(g, o, { x: r[0], y: r[1], w: r[2], h: r[3] }, 'blur', 'oval');
+          });
+          return faces.length;
+        });
+      });
+    }
+    return step.then(function (nf) {
+      drawWatermark(g, o.width, o.height, B.wm);
+      return canvasBlob(o, 'image/jpeg', B.q).then(function (blob) {
+        o.width = o.height = 1;
+        return { file: new File([blob], outName(f, i), { type: 'image/jpeg' }), faces: nf || 0 };
+      });
+    });
+  });
+}
+$('bgo').onclick = function () {
+  if (!B.files.length || B.busy) return;
+  B.busy = true; drawBatch();
+  var out = [], faces = 0, failed = 0, total = 0;
+  B.files.reduce(function (p, f, i) {
+    return p.then(function () {
+      $('bstatus').textContent = 'Processing ' + (i + 1) + ' / ' + B.files.length + '…' + (B.faces && !i ? ' (loading the face detector)' : '');
+      return processOne(f, i).then(function (r) { out.push(r.file); faces += r.faces; total += r.file.size; })
+        .catch(function (e) { failed++; if (B.faces && /detector/.test(e.message)) throw e; });
+    });
+  }, Promise.resolve()).then(function () {
+    $('bstatus').textContent = '';
+    if (!out.length) { toast('Nothing could be processed'); return; }
+    showReady(out, out.length + ' photo' + (out.length > 1 ? 's' : '') + ' · ' + (total / 1048576).toFixed(1) + ' MB · no metadata' +
+      (B.faces ? ' · ' + faces + ' face' + (faces === 1 ? '' : 's') + ' blurred' : '') + (failed ? ' · ' + failed + ' could not be opened' : ''), 'Back');
+  }).catch(function (e) { $('bstatus').textContent = e.message; })
+    .then(function () { B.busy = false; drawBatch(); });
+};
+
+// ----- check.js -----
+// Check before sharing: one screen that looks for location and other
+// metadata, faces and private text, says "clean" or lists what it found,
+// and cleans everything with one tap. Metadata is always removed on save.
+var CK = null;
+
+function startCheck() {
+  pickPhoto(function (f) {
+    openFile(f, { kind: 'Cleaned', meta: true, done: function () { runCheck(f); } });
+  });
+}
+function ckRow(id, icon, title) {
+  return '<div class="ckrow" id="ck_' + id + '"><span class="ii">' + icon + '</span><div style="flex:1"><b>' + title + '</b><div class="ckv">Checking…</div></div><span class="cks">⏳</span></div>';
+}
+function ckSet(id, status, html) {
+  var r = $('ck_' + id); if (!r) return;
+  r.querySelector('.ckv').innerHTML = html;
+  r.querySelector('.cks').textContent = status === 'ok' ? '✓' : status === 'warn' ? '⚠' : status === 'err' ? '–' : '⏳';
+  r.className = 'ckrow ' + status;
+}
+function runCheck(f) {
+  CK = { faces: [], text: [], meta: null, pending: 3 };
+  $('ckList').innerHTML = ckRow('meta', '📍', 'Location & metadata') + ckRow('faces', '☺', 'Faces') + ckRow('text', 'Aa', 'Private text');
+  $('ckVerdict').className = 'verdict'; $('ckVerdict').textContent = 'Checking…';
+  $('ckClean').disabled = $('ckEdit').disabled = true;
+  // A preview of the photo.
+  var pv = $('ckPreview'), k = Math.min(1, 160 / Math.max(c.width, c.height));
+  pv.width = Math.round(c.width * k); pv.height = Math.round(c.height * k);
+  pv.getContext('2d').drawImage(base, 0, 0, pv.width, pv.height);
+  show('check', true);
+
+  (metaPromise || readMeta(f)).then(function (m) {
+    CK.meta = m;
+    if (!m) { ckSet('meta', 'err', 'Could not read the file'); return; }
+    var s = m.summary, ll = metaLatLon(m), items = [];
+    if (ll) items.push('<b>Location: ' + ll[0].toFixed(5) + ', ' + ll[1].toFixed(5) + '</b>');
+    if (s.date) items.push('Date: ' + esc(s.date));
+    if (s.device) items.push('Device: ' + esc(s.device));
+    if (m.people.length) items.push('<b>Names: ' + m.people.map(esc).join(', ') + '</b>');
+    if (s.ai) items.push('AI: ' + esc(s.ai));
+    var warn = !!ll || m.people.length > 0;
+    ckSet('meta', warn ? 'warn' : 'ok', (items.length ? items.join('<br>') + '<br>' : '') +
+      (m.rows.length ? m.rows.length + ' metadata entries · all removed when you save' : 'No metadata'));
+  }).then(done, done);
+
+  detectFaces(base).then(function (list) {
+    CK.faces = list;
+    ckSet('faces', list.length ? 'warn' : 'ok', list.length ? list.length + ' face' + (list.length > 1 ? 's' : '') + ' found' : 'No faces found');
+  }).catch(function (e) { ckSet('faces', 'err', esc(e.message || 'Could not check')); }).then(done);
+
+  detectText().then(function (list) {
+    CK.text = list;
+    ckSet('text', list.length ? 'warn' : 'ok', list.length ? list.map(function (t) { return esc(t.type) + ': ' + esc(maskText(t.text)); }).join('<br>')
+      : 'No phone numbers, emails, IBANs, card or ID numbers or plates found');
+  }).catch(function (e) { ckSet('text', 'err', esc(e.message || 'Could not check')); }).then(done);
+}
+function done() {
+  if (!CK || --CK.pending > 0) return;
+  var ll = CK.meta && metaLatLon(CK.meta), issues = [];
+  if (ll) issues.push('location');
+  if (CK.meta && CK.meta.people.length) issues.push('names');
+  if (CK.faces.length) issues.push(CK.faces.length + ' face' + (CK.faces.length > 1 ? 's' : ''));
+  if (CK.text.length) issues.push(CK.text.length + ' private text item' + (CK.text.length > 1 ? 's' : ''));
+  var v = $('ckVerdict');
+  if (issues.length) { v.className = 'verdict warn'; v.textContent = '⚠ Found: ' + issues.join(', '); }
+  else { v.className = 'verdict ok'; v.textContent = '✓ Looks clean'; }
+  $('ckClean').textContent = issues.length ? 'Clean all & save' : 'Save a clean copy';
+  $('ckClean').disabled = $('ckEdit').disabled = false;
+}
+// Faces and private text are blurred strongly enough that they cannot be read back.
+function checkOps() {
+  var items = CK.faces.map(function (f) { return { rect: faceArea(f).map(Math.round), mode: 'blur', shape: 'oval' }; })
+    .concat(CK.text.map(function (t) { return { rect: textArea(t).map(Math.round), mode: 'blur', shape: 'rect' }; }));
+  if (items.length) push({ t: 'hides', items: items });
+}
+$('ckClean').onclick = function () { checkOps(); show('check', false); requestSave(); };
+$('ckEdit').onclick = function () { checkOps(); show('check', false); toast('Cleaned · edit more or tap Save'); };
+$('ckSkip').onclick = function () { show('check', false); };
+
+// ----- start.js -----
+// The found-area boxes and the crop frame sit over the photo.
+$('stage').appendChild($('marks'));
+$('stage').appendChild($('cropbox'));
 welcome();
 </script></body></html>

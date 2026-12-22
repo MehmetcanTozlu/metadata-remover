@@ -11,7 +11,7 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `market-widget.js` | Home Screen widget: exchange rates, gold/silver/platinum/palladium and fuel prices for your district in Turkey. |
 | `news-reader.js` | Latest news for categories you choose, only from hand-picked quality sources. Reader view and widget. |
 | `photo-editor.js` | Full-screen photo editor: draw, blur, pixelate, add text, then save to Photos or Files. |
-| `photo-editor.html` | The same photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages; also merges 2–6 photos into one. |
+| `photo-editor.html` | The photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages: automatic face and private-text blurring, a check before sharing, the photo's metadata, crop, shapes, watermark, merge, screenshot stitching and batch processing. |
 | `story-reader.js` | English short stories for your level (A1–C2), 5–10 minutes each. Tap a word for its meaning; mark stories as read. |
 
 Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
@@ -142,7 +142,31 @@ The editor also runs as a web page in Safari, with no Scriptable needed. The Scr
 
 `https://mehmetcantozlu.github.io/metadata-remover/photo-editor.html`
 
-Open it in Safari and choose **Edit a photo** or **Merge photos**. To edit: choose a photo → edit → **Save** → **Save to Photos…** (opens the share sheet; pick *Save Image*) or **Download to Files**. To use it like an app: Safari → Share → **Add to Home Screen**.
+The start screen offers **Edit a photo**, **Check before sharing**, **Merge photos**, **Stitch screenshots** and **Batch**. To edit: choose a photo → edit → **Save** → **Save to Photos…** (opens the share sheet; pick *Save Image*) or **Download to Files**. To use it like an app: Safari → Share → **Add to Home Screen**.
+
+**Editor tools** (scroll the bottom bar for all of them):
+
+| Tool | Use |
+|---|---|
+| **Draw, Blur, Pixelate, Text** | As in the Scriptable editor above |
+| **Auto** | **Faces** finds every face; **Text** finds phone numbers, emails, IBANs, card numbers, Turkish ID numbers and licence plates. Found areas get a red frame (tap one to skip it); **Hide** blurs or pixelates them all in one step (one Undo brings them back) |
+| **Shapes** | Arrow, box, highlighter marker and numbered markers (1, 2, 3…) in any color and width |
+| **Crop** | Free or fixed shape (1:1, 4:5, 3:4, 9:16, 16:9); drag the corners or move the frame, then **Apply**. **⟲ ⟳** rotate, **⇋** mirrors. Undo reverts the last crop/rotation |
+| **Mark** | Watermark text, tiled, in the corner or in the middle, with size, opacity and color. Useful on ID copies ("Only for X Bank, 2026") |
+
+**ⓘ button** (top right of the photo): lists everything stored in the file: location (with a map link), date taken, device and lens, names (artist, owner, creator), software, AI/provenance markers and every other EXIF, GPS, XMP, IPTC tag. It turns orange when the photo contains its location. Saved copies contain none of it. (When a photo is chosen from the Photos library, iOS may leave the location out of the file Safari receives; photos chosen from Files keep it.)
+
+**Check before sharing**: choose a photo and one screen checks its location and other metadata, faces and private text, then says **✓ Looks clean** or lists what it found (numbers are shown masked). **Clean all & save** blurs every face and private text item and saves a copy without metadata; **Clean & keep editing** does the same and leaves you in the editor.
+
+**Automatic detection runs on the phone's processor** (WebAssembly; no GPU or graphics chip needed) and the photo is never uploaded:
+- Faces: the YuNet face detector from OpenCV Zoo (MIT licence, 230 KB, in `models/face-detector.onnx`), run with ONNX Runtime Web. Big photos are also checked in four overlapping parts, so small faces in group photos are found.
+- Text: Tesseract.js (Apache 2.0). Licence plates are found from their text (Turkish plates such as *34 ABC 123*, and *AB-123-CD* / *AB12 CDE* styles), so a plate must be readable in the photo.
+- The two libraries are downloaded from jsDelivr the first time (about 3 MB for faces, about 5 MB for text) and then cached by Safari. Finding text takes a few seconds.
+- Detection can miss things (faces in profile or very small, blurry or angled text): always look at the result before sharing.
+
+**Stitch screenshots**: choose 2 or more scrolling screenshots in order (top to bottom). The status bar and fixed bars at the top and bottom are kept once, the part two screenshots share is found automatically, and the long image opens in the editor (e.g. to blur names in a chat). Very long results are scaled to stay within Safari's 16 MP limit.
+
+**Batch**: choose many photos and pick the size (original, 4096, 2048 or 1080 px on the longest side), JPEG quality, an optional watermark and **Blur faces**. **Process** makes clean copies without metadata; **Save N photos to Photos…** saves them all at once from the share sheet, or **Download all to Files**.
 
 **Merge photos** puts 2–6 photos together in one picture:
 
@@ -152,13 +176,13 @@ Open it in Safari and choose **Edit a photo** or **Merge photos**. To edit: choo
    - **Layout** switches the arrangement (2: side by side or stacked; 3: one on top and two below, two and one, in a row or in a column; 4: 2·2, 1·3, 3·1, in a row; 5: 2·3 or 3·2; 6: 3·3 or 2·2·2).
    - **Even grid** gives every box the shape of your photos (square photos make squares, portrait photos tall boxes); drag a photo inside its box to choose what is shown. **Whole photos** keeps each photo's own shape, with nothing cropped.
    - **Border** none, thin or thick, in **White** or **Black**.
-4. Tap **Merge**. The result opens in the editor, where you can draw, blur or add text, then **Save** as usual. **New** goes back to the start screen.
+4. Tap **Merge**. The result opens in the editor, where you can draw, blur or add text, then **Save** as usual. **Home** goes back to the start screen.
 
 The merged picture is built from the full-resolution photos, up to about 16 megapixels in total (Safari's canvas limit), at maximum JPEG quality.
 
 - Your photo never leaves the phone: everything happens in Safari, nothing is uploaded.
 - Photos up to about 16 megapixels (all normal 12 MP iPhone photos) are saved at full resolution; 24/48 MP photos are saved at about 16 MP, Safari's canvas limit. Saved at maximum JPEG quality, with no location or other metadata.
-- `photo-editor.html` is generated from the editor in `photo-editor.js`: after changing the editor, run `python3 tools/build-web-editor.py`.
+- `photo-editor.html` is generated from the editor in `photo-editor.js`, the files in `tools/web/` and the metadata parser in `metadata-viewer.js`: after changing any of them, run `python3 tools/build-web-editor.py`. Upload `models/face-detector.onnx` too: the page loads it from the same site.
 
 ## Story Reader
 

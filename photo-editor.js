@@ -12,7 +12,7 @@
 // script and its widget open the same editor in Safari (photo-editor.html on
 // GitHub Pages). The built-in editor is still in the menu.
 
-const VERSION = "1.8.0"
+const VERSION = "1.9.0"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/photo-editor.js"
@@ -591,7 +591,7 @@ function buildWidget(mode, family) {
   w.addSpacer()
   const t = w.addText(label); t.font = Font.boldSystemFont(family === "small" ? 16 : 18); t.textColor = Color.white(); t.lineLimit = 2
   if (family !== "small") {
-    const s2 = w.addText("Draw · Blur · Text · Merge · opens in Safari"); s2.font = Font.systemFont(12); s2.textColor = new Color("#ffffff", 0.8)
+    const s2 = w.addText("Auto blur · Check · Merge · opens in Safari"); s2.font = Font.systemFont(12); s2.textColor = new Color("#ffffff", 0.8)
   }
   return w
 }
