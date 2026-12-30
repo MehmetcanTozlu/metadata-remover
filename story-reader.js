@@ -10,7 +10,7 @@
 // Stories are public-domain classics (Project Gutenberg), graded by difficulty;
 // see tools/build-stories.py.
 
-const VERSION = "1.1.0"
+const VERSION = "1.1.1"
 
 const REPO = "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/"
 const UPDATE_URL = REPO + "story-reader.js"
@@ -176,8 +176,11 @@ async function loadSettings() {
   if (store.fileExists(settingsPath)) {
     try {
       if (!store.isFileDownloaded(settingsPath)) await store.downloadFileFromiCloud(settingsPath)
-      s = JSON.parse(store.readString(settingsPath))
-    } catch (e) {}
+      s = JSON.parse(store.readString(settingsPath)) || {}
+    } catch (e) {
+      // Starting over here would overwrite the list of stories already read
+      throw new Error("Could not read “Story Reader settings.json” (offline, or the file is damaged). Nothing was changed; try again when online.")
+    }
   }
   return { level: s.level || null, font: s.font || 19, read: s.read || {} }
 }
@@ -381,6 +384,17 @@ async function info(title, message) {
   await a.present()
 }
 
+// "1.10.0" > "1.9.0"; also rejects a cut-off download (no Script.complete() at the end)
+function isNewerVersion(remote, local, code) {
+  if (!/Script\.complete\(\)\s*\}\s*$/.test(code)) return false
+  const a = String(remote).split(".").map((n) => parseInt(n, 10) || 0)
+  const b = String(local).split(".").map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  }
+  return false
+}
+
 async function update() {
   const req = new Request(UPDATE_URL)
   const code = await req.loadString()
@@ -388,7 +402,7 @@ async function update() {
   if (status !== 200 || !code.includes("Story Reader")) throw new Error(`Could not download from GitHub (HTTP ${status}).`)
   const m = code.match(/const VERSION = "([^"]+)"/)
   const remote = m ? m[1] : "?"
-  if (remote === VERSION) return info("Up to date", `You are already on the latest version (${VERSION}).`)
+  if (!isNewerVersion(remote, VERSION, code)) return info("Up to date", `You are already on the latest version (${VERSION}).`)
   const path = module.filename
   const f = path.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local()
   f.writeString(path, code)

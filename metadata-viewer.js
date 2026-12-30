@@ -7,7 +7,7 @@
 // and what is left after the same clean-up Metadata Remover does, side by side.
 // Supports JPEG, HEIC/HEIF/AVIF and PNG. Everything runs on the device.
 
-const VERSION = "1.0.0"
+const VERSION = "1.0.1"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/metadata-viewer.js"
@@ -523,6 +523,17 @@ async function inspect(path) {
   await wv.present(true)
 }
 
+// "1.10.0" > "1.9.0"; also rejects a cut-off download (no Script.complete() at the end)
+function isNewerVersion(remote, local, code) {
+  if (!/Script\.complete\(\)\s*\}\s*$/.test(code)) return false
+  const a = String(remote).split(".").map((n) => parseInt(n, 10) || 0)
+  const b = String(local).split(".").map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  }
+  return false
+}
+
 async function update() {
   const req = new Request(UPDATE_URL)
   const code = await req.loadString()
@@ -532,7 +543,7 @@ async function update() {
   }
   const m = code.match(/const VERSION = "([^"]+)"/)
   const remote = m ? m[1] : "?"
-  if (remote === VERSION) {
+  if (!isNewerVersion(remote, VERSION, code)) {
     await info("Up to date", `You are already on the latest version (${VERSION}).`)
     return
   }

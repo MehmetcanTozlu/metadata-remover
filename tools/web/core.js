@@ -29,7 +29,7 @@ function welcome() {
     }).join('') + '</div><div style="font-size:12px; margin-top:10px">Photo Editor ' + VERSION + '</div>';
 }
 function goHome() {
-  if (base && ops.length && !confirm('Discard this photo and its edits?')) return;
+  if (base && (ops.length || geoPrev) && !confirm('Discard this photo and its edits?')) return;
   base = null; ops = []; redoStack = []; dragText = null; geoPrev = null; photoFile = null; photoMeta = null;
   $('undo').disabled = $('redo').disabled = true;
   if (typeof setTool === 'function') setTool('pen');

@@ -9,7 +9,7 @@
 // Input: share sheet (URLs or text), Shortcuts, or the clipboard.
 // The cleaned link is copied to the clipboard.
 
-const VERSION = "1.0.0"
+const VERSION = "1.0.1"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/link-cleaner.js"
@@ -43,12 +43,13 @@ const SITE_RULES = [
   { host: /(^|\.)linkedin\.com$/, params: ["trk", "trackingid", "lipi", "lici", "rcm", "refid", "midtoken", "midsig", "trkemail", "eid", "otptoken", "original_referer"] },
   { host: /(^|\.)reddit\.com$/, params: ["share_id", "rdt", "ref", "ref_source", "ref_campaign", "correlation_id", "post_fullname", "post_index"] },
   { host: /(^|\.)google\.[a-z.]+$/, params: ["ved", "ei", "oq", "gs_lcrp", "sourceid", "sca_esv", "sxsrf", "uact", "gs_lp", "sclient", "iflsig", "rlz", "bih", "biw", "dpr", "aqs", "client", "ie", "sa", "usg", "gs_ssp", "fbs", "source", "ictx", "stick", "lei", "mstk"] },
-  { host: /(^|\.)(amazon\.[a-z.]+)$/, params: ["*"], amazon: true },
+  // Only the shop itself: aws.amazon.com, sellercentral etc. need their parameters
+  { host: /^(www\.|smile\.|m\.)?amazon\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/, params: ["*"], amazon: true },
   { host: /(^|\.)(aliexpress\.[a-z.]+)$/, params: ["*"] },
-  { host: /(^|\.)(trendyol\.com)$/, params: ["boutiqueid", "merchantid", "sav", "adjust_campaign", "adjust_adgroup", "adjust_creative", "adjust_tracker"] },
-  { host: /(^|\.)(hepsiburada\.com)$/, params: ["magaza", "wt_af", "wt_gl", "wt_ds", "wt_mc"] },
+  { host: /(^|\.)(trendyol\.com)$/, params: ["boutiqueid", "sav", "adjust_campaign", "adjust_adgroup", "adjust_creative", "adjust_tracker"] },
+  { host: /(^|\.)(hepsiburada\.com)$/, params: ["wt_af", "wt_gl", "wt_ds", "wt_mc"] },
   { host: /(^|\.)(pinterest\.[a-z.]+|pin\.it)$/, params: ["invite_code", "sender", "sfo", "mweb_unauth_id"] },
-  { host: /(^|\.)medium\.com$/, params: ["source", "sk"] },
+  { host: /(^|\.)medium\.com$/, params: ["source"] }, // "sk" is the free friend-link key
   { host: /(^|\.)(news\.ycombinator\.com)$/, params: [] },
 ]
 
@@ -257,6 +258,17 @@ async function info(title, message) {
   await a.present()
 }
 
+// "1.10.0" > "1.9.0"; also rejects a cut-off download (no Script.complete() at the end)
+function isNewerVersion(remote, local, code) {
+  if (!/Script\.complete\(\)\s*\}\s*$/.test(code)) return false
+  const a = String(remote).split(".").map((n) => parseInt(n, 10) || 0)
+  const b = String(local).split(".").map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  }
+  return false
+}
+
 async function update() {
   const req = new Request(UPDATE_URL)
   const code = await req.loadString()
@@ -264,7 +276,7 @@ async function update() {
   if (status !== 200 || !code.includes("Link Cleaner")) throw new Error(`Could not download from GitHub (HTTP ${status}).`)
   const m = code.match(/const VERSION = "([^"]+)"/)
   const remote = m ? m[1] : "?"
-  if (remote === VERSION) return info("Up to date", `You are already on the latest version (${VERSION}).`)
+  if (!isNewerVersion(remote, VERSION, code)) return info("Up to date", `You are already on the latest version (${VERSION}).`)
   const path = module.filename
   const f = path.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local()
   f.writeString(path, code)
@@ -274,7 +286,8 @@ async function update() {
 function collectInput() {
   const parts = []
   if (args.urls && args.urls.length) parts.push(...args.urls)
-  if (args.plainTexts && args.plainTexts.length) parts.push(...args.plainTexts)
+  // Many apps send the same link as both a URL and text: use the text only when it adds something
+  if (args.plainTexts && args.plainTexts.length) parts.push(...args.plainTexts.filter((t) => !parts.some((u) => String(t).trim() === String(u).trim())))
   if (!parts.length && args.shortcutParameter) parts.push(String(args.shortcutParameter))
   return parts.join("\n")
 }

@@ -21,7 +21,7 @@
 // Sources: Yahoo Finance (rates and metal futures, a few minutes delayed),
 // Opet public price list (fuel, per district).
 
-const VERSION = "1.0.0"
+const VERSION = "1.0.1"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/market-widget.js"
@@ -191,9 +191,12 @@ async function loadFuel() {
   let provinces = cacheRead("provinces", 7 * 86400 * 1000)
   if (!provinces) {
     provinces = await getJSON("https://api.opet.com.tr/api/fuelprices/provinces")
+    if (!Array.isArray(provinces)) throw new Error("Fuel prices are unavailable right now.")
     cacheWrite("provinces", provinces)
   }
   const nc = norm(place.city)
+  // An empty city would match every province and fetch all ~80 price lists
+  if (!nc) throw new Error("Could not find your city. Set one with “Prices for another city…”.")
   const candidates = provinces.filter((p) => {
     const np = norm(p.name)
     return np === nc || np.startsWith(nc) || nc.startsWith(np)
@@ -206,9 +209,11 @@ async function loadFuel() {
     const list = await getJSON(
       `https://api.opet.com.tr/api/fuelprices/prices?ProvinceCode=${p.code}&IncludeAllProducts=true`
     )
+    if (!Array.isArray(list)) continue
     const hit = list.find((d) => wanted.includes(norm(d.districtName)))
     if (hit) { best = { p, d: hit }; break }
     if (!fallback && list.length) fallback = { p, d: list.find((d) => /MERKEZ/.test(norm(d.districtName))) || list[0] }
+    if (fallback && !wanted.length) break // no district asked for: the first match is enough
   }
   const pick = best || fallback
   if (!pick) throw new Error("No fuel prices found.")
@@ -241,7 +246,12 @@ async function loadSections(names) {
     if (n === "metals") out.push(markets.error ? { title: "Precious metals", error: markets.error } : { title: "Precious metals", rows: metalRows(markets.q) })
     if (n === "fuel") {
       try { const f = await loadFuel(); out.push({ title: f.title, rows: f.rows }) }
-      catch (e) { out.push({ title: "Fuel", error: e.message }) }
+      catch (e) {
+        // Opet or location unavailable: show the last prices instead of an error
+        const last = cacheRead("fuel", 0)
+        if (last && last.data) { out.push({ title: last.data.title, rows: last.data.rows }); stale = true }
+        else out.push({ title: "Fuel", error: e.message })
+      }
     }
   }
   return { sections: out, stale }
@@ -364,6 +374,17 @@ async function info(title, message) {
   await a.present()
 }
 
+// "1.10.0" > "1.9.0"; also rejects a cut-off download (no Script.complete() at the end)
+function isNewerVersion(remote, local, code) {
+  if (!/Script\.complete\(\)\s*\}\s*$/.test(code)) return false
+  const a = String(remote).split(".").map((n) => parseInt(n, 10) || 0)
+  const b = String(local).split(".").map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  }
+  return false
+}
+
 async function update() {
   const req = new Request(UPDATE_URL)
   const code = await req.loadString()
@@ -371,7 +392,7 @@ async function update() {
   if (status !== 200 || !code.includes("Market Widget")) throw new Error(`Could not download from GitHub (HTTP ${status}).`)
   const m = code.match(/const VERSION = "([^"]+)"/)
   const remote = m ? m[1] : "?"
-  if (remote === VERSION) return info("Up to date", `You are already on the latest version (${VERSION}).`)
+  if (!isNewerVersion(remote, VERSION, code)) return info("Up to date", `You are already on the latest version (${VERSION}).`)
   const path = module.filename
   const f = path.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local()
   f.writeString(path, code)
