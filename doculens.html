@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>DocuLens · PDF editor</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #fff; --text: #1c1c1e; --muted: #6e6e73; --line: #d1d1d6;
+    --accent: #0a84ff; --danger: #ff3b30; --sel: #0a84ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --card: #1c1c1e; --text: #f2f2f7; --muted: #98989d; --line: #38383a; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  button { font: inherit; color: var(--accent); background: none; border: 0; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  button.primary { background: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { color: var(--danger); }
+  header { display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 6px) 8px 6px;
+    background: var(--card); border-bottom: 1px solid var(--line); }
+  header .title { flex: 1; text-align: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+  main { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; position: relative; }
+  footer { display: flex; gap: 2px; overflow-x: auto; padding: 6px 6px calc(env(safe-area-inset-bottom) + 6px);
+    background: var(--card); border-top: 1px solid var(--line); }
+  footer button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; min-width: 50px; padding: 6px 2px; white-space: nowrap; }
+  footer button .i { font-size: 21px; line-height: 1; }
+  [hidden] { display: none !important; }
+
+  #welcome { max-width: 520px; margin: 0 auto; padding: 32px 20px; text-align: center; }
+  #welcome h1 { font-size: 28px; margin: 10px 0 6px; }
+  #welcome p { color: var(--muted); line-height: 1.45; }
+  #welcome .big { font-size: 18px; padding: 14px 26px; margin: 18px 0; }
+  #welcome ul { text-align: left; color: var(--muted); line-height: 1.6; padding-left: 22px; }
+
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px; padding: 14px; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+  .cell .thumb { width: 100%; aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 3px solid transparent; }
+  .cell canvas { max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .cell.sel .thumb { border-color: var(--sel); }
+  .cell span { font-size: 13px; color: var(--muted); }
+  .cell.sel span { color: var(--sel); font-weight: 600; }
+
+  #stageWrap { padding: 12px; width: max-content; min-width: 100%; }
+  #stage { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.3); touch-action: manipulation; }
+  #editor.sheetOpen { padding-bottom: 70vh; }
+  .item.active { border: 2px solid var(--accent); }
+  .modal.clear { background: transparent; pointer-events: none; }
+  .modal.clear .sheet { pointer-events: auto; box-shadow: 0 -4px 24px rgba(0,0,0,.3); }
+  #zoomCtl { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 86px); display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 10; }
+  #zoomCtl button { width: 44px; height: 44px; border-radius: 22px; background: var(--card); box-shadow: 0 2px 8px rgba(0,0,0,.35); font-size: 24px; padding: 0; }
+  #zoomVal { font-size: 11px; color: var(--muted); background: var(--card); border-radius: 8px; padding: 1px 5px; }
+  select { font: inherit; padding: 8px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); min-width: 0; flex: 1 1 auto; max-width: 46%; }
+  .row.nowrap { flex-wrap: nowrap; gap: 6px; }
+  .tog { border: 1px solid var(--line); min-width: 42px; }
+  .tog.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .sw.lbl { font-size: 13px; font-weight: 700; border-color: var(--line); }
+  .sw.lbl.on { border-color: var(--text); }
+  #stage canvas.page { display: block; }
+  .item { position: absolute; border: 1.5px dashed var(--accent); touch-action: none; }
+  .item canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .item .del, .item .size { position: absolute; width: 28px; height: 28px; border-radius: 14px; background: var(--accent);
+    color: #fff; font-size: 16px; line-height: 28px; text-align: center; touch-action: none; }
+  .item .del { top: -14px; right: -14px; background: var(--danger); }
+  .item .size { bottom: -14px; right: -14px; }
+  .hint { text-align: center; color: var(--muted); font-size: 14px; padding: 4px 16px 16px; }
+
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+  .sheet { background: var(--card); width: 100%; max-width: 560px; border-radius: 16px 16px 0 0; padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); }
+  .sheet h3 { margin: 0 0 12px; text-align: center; }
+  .sheet label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .sheet textarea, .sheet input[type=text] { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); }
+  .sheet input[type=range] { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row.end { justify-content: flex-end; margin-top: 14px; }
+  .sw { width: 34px; height: 34px; border-radius: 17px; border: 3px solid transparent; padding: 0; }
+  .sw.on { border-color: var(--text); }
+  .seg button { border: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #sigPad { width: 100%; height: 200px; background: #fff; border-radius: 10px; border: 1px solid var(--line); touch-action: none; display: block; }
+  .choice { display: block; width: 100%; text-align: center; padding: 14px; font-size: 17px; border-top: 1px solid var(--line); border-radius: 0; }
+
+  #busy { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 30; }
+  #busy div { background: var(--card); padding: 18px 24px; border-radius: 14px; font-weight: 600; max-width: 80%; text-align: center; }
+  #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%);
+    background: rgba(40,40,40,.92); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 40;
+    max-width: 90%; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <button id="openBtn">Open</button>
+  <div class="title" id="title">DocuLens</div>
+  <button id="undoBtn" disabled>Undo</button>
+  <button id="saveBtn" class="primary" disabled>Save</button>
+</header>
+
+<main id="main">
+  <section id="welcome">
+    <div style="font-size:54px">📄</div>
+    <h1>DocuLens</h1>
+    <p>Edit a PDF on your phone. The file never leaves the device: everything happens in this page, nothing is uploaded.</p>
+    <button class="primary big" id="welcomeOpen">Choose a PDF</button>
+    <ul>
+      <li>Rotate, delete and reorder pages</li>
+      <li>Add another PDF to the end (merge)</li>
+      <li>Add text and your signature to a page</li>
+      <li>Watermark every page</li>
+    </ul>
+    <p id="ver" style="font-size:12px"></p>
+  </section>
+
+  <section id="pages" hidden>
+    <div id="grid"></div>
+  </section>
+
+  <section id="editor" hidden>
+    <div id="stageWrap"><div id="stage"></div></div>
+    <div class="hint">Tap a word on the page: a box covers it in the page's own color, and you write the correct text in it. Drag to move, ⤡ to resize, tap a box to change it, then Apply. Zoom with + and −.</div>
+  </section>
+</main>
+
+<footer id="pagesBar" hidden>
+  <button id="editBtn"><span class="i">✍️</span>Edit page</button>
+  <button id="rotBtn"><span class="i">⟳</span>Rotate</button>
+  <button id="leftBtn"><span class="i">◀</span>Move</button>
+  <button id="rightBtn"><span class="i">▶</span>Move</button>
+  <button id="delBtn" class="danger"><span class="i">🗑</span>Delete</button>
+  <button id="addBtn"><span class="i">＋</span>Add PDF</button>
+  <button id="wmBtn"><span class="i">💧</span>Watermark</button>
+</footer>
+
+<footer id="editBar" hidden>
+  <button id="cancelEdit"><span class="i">✕</span>Cancel</button>
+  <button id="boxBtn"><span class="i">▭</span>Box</button>
+  <button id="textBtn"><span class="i">Aa</span>Text</button>
+  <button id="sigBtn"><span class="i">✒️</span>Signature</button>
+  <button id="applyEdit" class="primary"><span class="i">✓</span>Apply</button>
+</footer>
+
+<!-- box / text -->
+<div class="modal clear" id="textModal" hidden><div class="sheet">
+  <h3 id="textTitle">Box</h3>
+  <textarea id="textIn" rows="2" placeholder="The correct text (leave empty to only cover)"></textarea>
+  <div class="row nowrap" style="margin-top:10px">
+    <select id="fontSel"></select>
+    <button id="boldBtn" class="tog"><b>B</b></button>
+    <span style="flex:0 1 4px"></span>
+    <button id="sizeDown" class="tog">A−</button>
+    <span id="sizeVal" style="min-width:40px;text-align:center;font-size:14px">12 pt</span>
+    <button id="sizeUp" class="tog">A+</button>
+  </div>
+  <label>Text color</label>
+  <div class="row" id="textColors"></div>
+  <label>Box color (A = page color)</label>
+  <div class="row" id="boxColors"></div>
+  <div class="row end"><button id="textDel" class="danger">Delete</button><span style="flex:1"></span><button id="textCancel">Cancel</button><button class="primary" id="textOk">Done</button></div>
+</div></div>
+
+<!-- signature -->
+<div class="modal" id="sigModal" hidden><div class="sheet">
+  <h3>Sign with your finger</h3>
+  <canvas id="sigPad"></canvas>
+  <label>Ink</label>
+  <div class="row" id="sigColors"></div>
+  <div class="row end"><button id="sigClear">Clear</button><span style="flex:1"></span><button data-close>Cancel</button><button class="primary" id="sigOk">Use</button></div>
+</div></div>
+
+<!-- watermark -->
+<div class="modal" id="wmModal" hidden><div class="sheet">
+  <h3>Watermark every page</h3>
+  <input type="text" id="wmText" placeholder="e.g. Only for X Bank, 2026">
+  <label>Color</label>
+  <div class="row" id="wmColors"></div>
+  <label>Size</label>
+  <div class="row seg" id="wmSizes"></div>
+  <label>Opacity <span id="wmOpVal"></span></label>
+  <input type="range" id="wmOp" min="10" max="80" value="25">
+  <div class="row end"><button data-close>Cancel</button><button class="primary" id="wmOk">Apply</button></div>
+</div></div>
+
+<!-- save -->
+<div class="modal" id="saveModal" hidden><div class="sheet" style="padding-bottom:calc(env(safe-area-inset-bottom) + 6px)">
+  <h3 id="saveTitle">Save PDF</h3>
+  <button class="choice" id="saveShare">Share / Save to Files…</button>
+  <button class="choice" id="saveDownload">Download</button>
+  <button class="choice" data-close>Cancel</button>
+</div></div>
+
+<input type="file" id="fileOpen" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileAdd" accept="application/pdf,.pdf" hidden>
+<div id="zoomCtl" hidden><button id="zoomIn">+</button><span id="zoomVal">100%</span><button id="zoomOut">−</button></div>
+<div id="busy" hidden><div id="busyText">Working…</div></div>
+<div id="toast"></div>
+
+<script>
+// DocuLens PDF editor. Runs in Safari (GitHub Pages) and inside the DocuLens
+// Scriptable script, which sends the PDF in with addChunk/startWithChunks and
+// takes the result back with waitForSave/getChunk.
+var VERSION = "0.4.0";
+var PDFLIB_URL = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+var PDFJS_ROOT = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
+var PDFJS_BUILD = PDFJS_ROOT + "legacy/build/";
+var MAX_UNDO = 15;
+var COLORS = ["#000000", "#1f3fbf", "#d0021b", "#1a8f3a", "#808080"];
+
+var pdfjsLib = null;
+var S = { bytes: null, name: "document.pdf", pdf: null, sel: 0, history: [], edits: false };
+var IN_APP = false;
+
+function $(id) { return document.getElementById(id); }
+function show(id, on) { $(id).hidden = !on; }
+
+// ---------- feedback ----------
+
+var toastTimer = null;
+function toast(msg) {
+  var t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("on"); }, 2600);
+}
+function busy(msg) {
+  if (msg) $("busyText").textContent = msg;
+  show("busy", !!msg);
+}
+function errText(e) {
+  var m = String((e && e.message) || e);
+  if (/encrypt/i.test(m)) return "This PDF is password-protected and can't be edited.";
+  if (/Invalid PDF|No PDF header|parse/i.test(m)) return "This file is not a readable PDF.";
+  return m;
+}
+
+// ---------- libraries ----------
+
+function loadScript(src) {
+  return new Promise(function (ok, fail) {
+    var s = document.createElement("script"); s.src = src; s.onload = ok;
+    s.onerror = function () { fail(new Error("Could not load " + src.split("/").slice(-1)[0] + ". Check your internet connection.")); };
+    document.head.appendChild(s);
+  });
+}
+var libsReady = null;
+function libs() {
+  if (!libsReady) libsReady = (async function () {
+    if (!window.PDFLib) await loadScript(PDFLIB_URL);
+    pdfjsLib = await import(PDFJS_BUILD + "pdf.min.mjs");
+    // A cross-origin worker can't be started directly; run it from a blob.
+    try {
+      var code = await (await fetch(PDFJS_BUILD + "pdf.worker.min.mjs")).text();
+      var url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(url, { type: "module" });
+    } catch (e) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BUILD + "pdf.worker.min.mjs";
+    }
+  })().catch(function (e) { libsReady = null; throw e; });
+  return libsReady;
+}
+
+// ---------- document state ----------
+
+async function openBytes(bytes, name) {
+  busy("Opening…");
+  try {
+    await libs();
+    // pdf-lib must be able to read it too, or nothing can be saved later.
+    await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+    S.name = name || "document.pdf"; S.sel = 0; S.history = []; S.edits = false;
+    await setDoc(bytes, false);
+    $("title").textContent = S.name;
+    show("welcome", false); show("editor", false); show("editBar", false);
+    show("pages", true); show("pagesBar", true);
+    return true;
+  } catch (e) {
+    toast(errText(e));
+    return false;
+  } finally { busy(false); }
+}
+
+async function setDoc(bytes, remember) {
+  if (remember && S.bytes) {
+    S.history.push({ bytes: S.bytes, sel: S.sel });
+    if (S.history.length > MAX_UNDO) S.history.shift();
+    S.edits = true;
+  }
+  S.bytes = bytes;
+  if (S.pdf) { try { S.pdf.destroy(); } catch (e) {} }
+  // pdf.js takes ownership of the buffer it is given, so hand it a copy.
+  S.pdf = await pdfjsLib.getDocument({
+    data: bytes.slice(), isEvalSupported: false,
+    cMapUrl: PDFJS_ROOT + "cmaps/", cMapPacked: true,
+    standardFontDataUrl: PDFJS_ROOT + "standard_fonts/",
+    wasmUrl: PDFJS_ROOT + "wasm/", iccUrl: PDFJS_ROOT + "iccs/",
+  }).promise;
+  S.sel = Math.max(0, Math.min(S.sel, S.pdf.numPages - 1));
+  renderGrid();
+  updateButtons();
+}
+
+function updateButtons() {
+  var n = S.pdf ? S.pdf.numPages : 0;
+  $("undoBtn").disabled = !S.history.length;
+  $("saveBtn").disabled = !S.pdf;
+  $("leftBtn").disabled = S.sel <= 0;
+  $("rightBtn").disabled = S.sel >= n - 1;
+  $("delBtn").disabled = n <= 1;
+}
+
+// Apply a change with pdf-lib; the result becomes the new document (undoable).
+var working = false;
+async function change(msg, fn) {
+  // One change at a time: each one starts from the result of the last.
+  if (working) { toast("Please wait…"); return false; }
+  working = true;
+  busy(msg || "Working…");
+  try {
+    var doc = await PDFLib.PDFDocument.load(S.bytes, { updateMetadata: false });
+    await fn(doc);
+    var out = await doc.save({ useObjectStreams: true });
+    await setDoc(out, true);
+    return true;
+  } catch (e) {
+    toast("Error: " + errText(e));
+    return false;
+  } finally { working = false; busy(false); }
+}
+
+async function undo() {
+  if (working) return;
+  var prev = S.history.pop(); if (!prev) return;
+  busy("Undoing…");
+  try { S.sel = prev.sel; await setDoc(prev.bytes, false); S.edits = S.history.length > 0; }
+  finally { busy(false); }
+}
+
+// ---------- page grid ----------
+
+var gridToken = 0;
+function pageRender(page, canvas, viewport) {
+  return page.render({ canvas: canvas, canvasContext: canvas.getContext("2d"), viewport: viewport }).promise;
+}
+async function renderGrid() {
+  var token = ++gridToken, grid = $("grid"), n = S.pdf.numPages, dpr = Math.min(window.devicePixelRatio || 1, 3);
+  grid.innerHTML = "";
+  var canvases = [];
+  for (var i = 0; i < n; i++) {
+    var cell = document.createElement("div");
+    cell.className = "cell" + (i === S.sel ? " sel" : "");
+    cell.innerHTML = '<div class="thumb"><canvas></canvas></div><span>' + (i + 1) + "</span>";
+    cell.onclick = (function (k) { return function () { select(k); }; })(i);
+    cell.ondblclick = (function (k) { return function () { select(k); openEditor(); }; })(i);
+    grid.appendChild(cell);
+    canvases.push(cell.querySelector("canvas"));
+  }
+  var cellW = (grid.firstChild ? grid.firstChild.clientWidth : 110) || 110;
+  for (var j = 0; j < n; j++) {
+    if (token !== gridToken) return;
+    try {
+      var page = await S.pdf.getPage(j + 1);
+      var v1 = page.getViewport({ scale: 1 });
+      var scale = Math.min(cellW / v1.width, (cellW * 4 / 3) / v1.height) * dpr;
+      var vp = page.getViewport({ scale: scale });
+      var c = canvases[j];
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      c.style.width = (vp.width / dpr) + "px"; c.style.height = (vp.height / dpr) + "px";
+      await pageRender(page, c, vp);
+      page.cleanup();
+    } catch (e) { if (token !== gridToken) return; }
+  }
+}
+function select(i) {
+  S.sel = i;
+  var cells = $("grid").children;
+  for (var k = 0; k < cells.length; k++) cells[k].classList.toggle("sel", k === i);
+  updateButtons();
+}
+
+// ---------- page operations ----------
+
+function norm(a) { return ((a % 360) + 360) % 360; }
+
+function rotatePage() {
+  var i = S.sel;
+  return change("Rotating…", function (doc) {
+    var p = doc.getPage(i);
+    p.setRotation(PDFLib.degrees(norm(p.getRotation().angle + 90)));
+  });
+}
+function deletePage() {
+  var i = S.sel;
+  if (S.pdf.numPages <= 1) return toast("A PDF needs at least one page.");
+  if (!confirm("Delete page " + (i + 1) + "?")) return;
+  return change("Deleting…", function (doc) { doc.removePage(i); S.sel = Math.max(0, i - 1); });
+}
+function movePage(dir) {
+  var i = S.sel, j = i + dir;
+  if (j < 0 || j >= S.pdf.numPages) return;
+  return change("Moving…", function (doc) {
+    var p = doc.getPage(i);
+    doc.removePage(i);
+    doc.insertPage(j, p);
+    S.sel = j;
+  });
+}
+async function addPdf(file) {
+  var bytes = new Uint8Array(await file.arrayBuffer());
+  var before = S.pdf.numPages;
+  var ok = await change("Adding " + file.name + "…", async function (doc) {
+    var other = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+    var pages = await doc.copyPages(other, other.getPageIndices());
+    pages.forEach(function (p) { doc.addPage(p); });
+    S.sel = before;
+  });
+  if (ok) toast("Added " + (S.pdf.numPages - before) + " page" + (S.pdf.numPages - before === 1 ? "" : "s") + " at the end");
+}
+
+// ---------- images from text ----------
+
+// Text is drawn as a sharp transparent image, so every language and emoji works
+// without embedding fonts.
+function textCanvas(text, px, color, weight) {
+  var c = document.createElement("canvas"), g = c.getContext("2d");
+  var font = (weight || "500") + " " + px + "px -apple-system, Helvetica, Arial, sans-serif";
+  g.font = font;
+  var lines = text.split("\n"), lh = px * 1.25, pad = px * 0.15;
+  var w = Math.max.apply(null, lines.map(function (l) { return g.measureText(l).width; }));
+  c.width = Math.ceil(w + pad * 2); c.height = Math.ceil(lh * lines.length + pad * 2);
+  g.font = font; g.fillStyle = color; g.textBaseline = "top";
+  lines.forEach(function (l, k) { g.fillText(l, pad, pad + k * lh + px * 0.08); });
+  return c;
+}
+function canvasPng(doc, c) { return doc.embedPng(c.toDataURL("image/png")); }
+
+// ---------- watermark ----------
+
+var WM = { color: "#808080", size: 1, op: 25 };
+function openWatermark() {
+  swatches("wmColors", function (c) { WM.color = c; }, WM.color);
+  segment("wmSizes", [["Small", 0.7], ["Medium", 1], ["Large", 1.35]], function (v) { WM.size = v; }, WM.size);
+  $("wmOp").value = WM.op; $("wmOpVal").textContent = WM.op + "%";
+  show("wmModal", true);
+  setTimeout(function () { $("wmText").focus(); }, 50);
+}
+async function applyWatermark() {
+  var text = $("wmText").value.trim();
+  if (!text) return toast("Type the watermark text.");
+  WM.op = +$("wmOp").value;
+  show("wmModal", false);
+  var img = textCanvas(text, 160, WM.color, "700");
+  await change("Adding watermark…", async function (doc) {
+    var png = await canvasPng(doc, img);
+    doc.getPages().forEach(function (page) {
+      var box = page.getCropBox(), R = norm(page.getRotation().angle);
+      var w = Math.hypot(box.width, box.height) * 0.62 * WM.size, h = w * img.height / img.width;
+      var maxH = Math.min(box.width, box.height) * 0.5;
+      if (h > maxH) { w *= maxH / h; h = maxH; }
+      // Diagonal on screen: the page's own rotation turns it clockwise by R.
+      var th = (45 + R) * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th);
+      var cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+      page.drawImage(png, {
+        x: cx - (cos * w / 2 - sin * h / 2), y: cy - (sin * w / 2 + cos * h / 2),
+        width: w, height: h, rotate: PDFLib.degrees(45 + R), opacity: WM.op / 100,
+      });
+    });
+  });
+}
+
+// ---------- page editor: boxes, text and signature ----------
+// Item positions and sizes are kept in PDF points (the page's viewport at
+// scale 1), so zooming only changes how they are drawn on screen.
+
+var ED = null;   // { index, page, vp1, zoom, k, canvas, px, items }
+var EDIT = null; // the box whose settings sheet is open
+var PXPT = 5;    // canvas pixels per point: sharp in print
+var FONTS = [
+  ["Helvetica", "Helvetica, Arial, sans-serif"],
+  ["Arial", "Arial, Helvetica, sans-serif"],
+  ["Times New Roman", "'Times New Roman', Times, serif"],
+  ["Georgia", "Georgia, 'Times New Roman', serif"],
+  ["Courier New", "'Courier New', Courier, monospace"],
+  ["Verdana", "Verdana, Geneva, sans-serif"],
+  ["Avenir Next", "'Avenir Next', Avenir, Helvetica, sans-serif"],
+];
+var BOX = { font: 0, size: 12, bold: false, color: "#000000" }; // last used
+
+async function openEditor() {
+  busy("Opening page…");
+  try {
+    var page = await S.pdf.getPage(S.sel + 1);
+    ED = { index: S.sel, page: page, vp1: page.getViewport({ scale: 1 }), zoom: 1, items: [] };
+    $("stage").innerHTML = "";
+    await drawPage();
+    $("title").textContent = "Page " + (S.sel + 1);
+    show("pages", false); show("pagesBar", false);
+    show("editor", true); show("editBar", true); show("zoomCtl", true);
+    $("main").scrollTop = 0; $("main").scrollLeft = 0;
+    toast("Tap a word to cover and replace it");
+  } catch (e) { ED = null; toast("Error: " + errText(e)); }
+  finally { busy(false); }
+}
+async function drawPage() {
+  var fit = Math.min($("main").clientWidth - 24, 900) / ED.vp1.width;
+  var k = fit * ED.zoom, w = ED.vp1.width * k, h = ED.vp1.height * k;
+  var dpr = Math.min(window.devicePixelRatio || 1, 3);
+  // Keep the canvas within ~16 MP so Safari can draw it.
+  var px = Math.min(dpr, Math.sqrt(16e6 / (w * h)));
+  var c = document.createElement("canvas");
+  c.className = "page";
+  c.width = Math.floor(w * px); c.height = Math.floor(h * px);
+  c.style.width = w + "px"; c.style.height = h + "px";
+  await pageRender(ED.page, c, ED.page.getViewport({ scale: k * px }));
+  var stage = $("stage"), old = stage.querySelector("canvas.page");
+  if (old) stage.replaceChild(c, old); else stage.insertBefore(c, stage.firstChild);
+  stage.style.width = w + "px"; stage.style.height = h + "px";
+  ED.k = k; ED.canvas = c; ED.px = px;
+  ED.items.forEach(place);
+  $("zoomVal").textContent = Math.round(ED.zoom * 100) + "%";
+}
+async function zoomBy(f) {
+  if (!ED) return;
+  var z = clamp(Math.round(ED.zoom * f * 4) / 4, 1, 4);
+  if (z === ED.zoom) return;
+  var m = $("main"), r = $("stage").getBoundingClientRect(), mr = m.getBoundingClientRect();
+  // Keep the middle of the screen in place.
+  var ux = (mr.left + mr.width / 2 - r.left) / ED.k, uy = (mr.top + mr.height / 2 - r.top) / ED.k;
+  ED.zoom = z;
+  busy("Zooming…");
+  try { await drawPage(); } finally { busy(false); }
+  r = $("stage").getBoundingClientRect();
+  m.scrollLeft += r.left + ux * ED.k - (mr.left + mr.width / 2);
+  m.scrollTop += r.top + uy * ED.k - (mr.top + mr.height / 2);
+}
+function closeEditor() {
+  if (EDIT) closeBox(false);
+  ED = null; $("stage").innerHTML = "";
+  $("title").textContent = S.name;
+  show("editor", false); show("editBar", false); show("zoomCtl", false);
+  show("pages", true); show("pagesBar", true);
+}
+
+// ----- items -----
+
+function makeItem(kind, canvas, x, y, w, h) {
+  var it = { kind: kind, canvas: canvas, x: x, y: y, w: w, h: h };
+  var el = document.createElement("div"); el.className = "item";
+  el.appendChild(canvas);
+  var del = document.createElement("div"); del.className = "del"; del.textContent = "✕";
+  var size = document.createElement("div"); size.className = "size"; size.textContent = "⤡";
+  el.appendChild(del); el.appendChild(size);
+  $("stage").appendChild(el);
+  it.el = el;
+  ED.items.push(it);
+
+  del.addEventListener("pointerdown", function (e) {
+    e.stopPropagation(); e.preventDefault();
+    if (EDIT && EDIT.it === it) closeBox(false);
+    removeItem(it);
+  });
+  drag(el, function (dx, dy, st) {
+    it.x = clamp(st.x + dx / ED.k, -it.w / 2, ED.vp1.width - it.w / 2);
+    it.y = clamp(st.y + dy / ED.k, -it.h / 2, ED.vp1.height - it.h / 2);
+    place(it);
+  }, function () { return { x: it.x, y: it.y }; }, function () { if (it.kind === "box" && !EDIT) editBox(it, false); });
+  drag(size, function (dx, dy, st) {
+    if (it.kind === "box") {
+      // A box keeps its text size; the text wraps to the new width.
+      it.w = Math.max(12, st.w + dx / ED.k); it.h = Math.max(8, st.h + dy / ED.k);
+      renderItem(it);
+    } else {
+      var nw = clamp(st.w + Math.max(dx, dy * st.w / st.h) / ED.k, 12, ED.vp1.width * 1.5);
+      it.w = nw; it.h = nw * st.h / st.w;
+      place(it);
+    }
+  }, function () { return { w: it.w, h: it.h }; });
+  return it;
+}
+function removeItem(it) {
+  it.el.remove();
+  ED.items = ED.items.filter(function (x) { return x !== it; });
+}
+function place(it) {
+  var s = it.el.style, k = ED.k;
+  s.left = it.x * k + "px"; s.top = it.y * k + "px"; s.width = it.w * k + "px"; s.height = it.h * k + "px";
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function drag(el, move, startState, onTap) {
+  el.addEventListener("pointerdown", function (e) {
+    e.stopPropagation(); e.preventDefault();
+    var x0 = e.clientX, y0 = e.clientY, st = startState(), id = e.pointerId, moved = false;
+    try { el.setPointerCapture(id); } catch (err) {}
+    function mv(ev) {
+      if (ev.pointerId !== id) return;
+      if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 6) moved = true;
+      if (moved) move(ev.clientX - x0, ev.clientY - y0, st);
+    }
+    function up(ev) {
+      if (ev.pointerId !== id) return;
+      el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+      if (!moved && ev.type === "pointerup" && onTap) onTap();
+    }
+    el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  });
+}
+
+// ----- boxes: cover wrong text and write the right one -----
+
+function boxPad(p) { return Math.max(1, p.size * 0.08); }
+var SIZES = [6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48, 60, 72];
+function snapSize(v) { return SIZES.reduce(function (a, b) { return Math.abs(b - v) < Math.abs(a - v) ? b : a; }); }
+function fontCss(p, s) { return (p.bold ? "700 " : "400 ") + (p.size * s) + "px " + FONTS[p.font][1]; }
+function wrapLines(g, text, maxW) {
+  var out = [];
+  text.split("\n").forEach(function (para) {
+    var parts = para.split(/(\s+)/), line = "";
+    parts.forEach(function (w) {
+      var t = line + w;
+      if (line.trim() && w.trim() && g.measureText(t).width > maxW) { out.push(line.replace(/\s+$/, "")); line = w; }
+      else line = t;
+    });
+    out.push(line.replace(/\s+$/, ""));
+  });
+  return out;
+}
+function renderItem(it) {
+  if (it.kind !== "box") return place(it);
+  var p = it.p, pad = boxPad(p), lh = p.size * 1.15, c = it.canvas, g = c.getContext("2d");
+  g.font = fontCss(p, PXPT);
+  var lines;
+  if (p.wrap === false) {
+    // A box made over a word: keep it on one line and widen it instead.
+    lines = p.text ? p.text.split("\n") : [];
+    var widestLine = 0;
+    lines.forEach(function (l) { widestLine = Math.max(widestLine, g.measureText(l).width / PXPT); });
+    if (widestLine + 2 * pad > it.w) it.w = Math.min(widestLine + 2 * pad, ED.vp1.width - Math.max(0, it.x));
+  } else {
+    // Grow the box when a word doesn't fit; never shrink what the user set.
+    var widest = 0;
+    p.text.split(/\s+/).forEach(function (w) { if (w) widest = Math.max(widest, g.measureText(w).width / PXPT); });
+    if (widest + 2 * pad > it.w) it.w = Math.min(widest + 2 * pad, ED.vp1.width);
+    lines = p.text ? wrapLines(g, p.text, (it.w - 2 * pad) * PXPT) : [];
+  }
+  var onBase = it.base != null && lines.length <= 1;
+  if (onBase) {
+    // Room for tall letters above the baseline and descenders below it.
+    var up = p.size * 0.8 + pad - it.base;
+    if (up > 0) { it.y -= up; it.h += up; it.base += up; }
+    if (it.base + p.size * 0.24 + pad > it.h) it.h = it.base + p.size * 0.24 + pad;
+  } else {
+    var n = Math.max(1, lines.length), need = (n - 1) * lh + p.size + 2 * pad;
+    if (need > it.h) { it.y -= (need - it.h) / 2; it.h = need; } // grow evenly up and down
+  }
+  c.width = Math.max(1, Math.round(it.w * PXPT)); c.height = Math.max(1, Math.round(it.h * PXPT));
+  g = c.getContext("2d");
+  var bg = p.bg === "auto" ? it.auto : p.bg;
+  if (bg && bg !== "none") { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
+  g.font = fontCss(p, PXPT); g.fillStyle = p.color;
+  if (onBase) {
+    g.textBaseline = "alphabetic";
+    if (lines.length) g.fillText(lines[0], pad * PXPT, it.base * PXPT);
+  } else {
+    g.textBaseline = "middle";
+    var top = (it.h - ((lines.length - 1) * lh + p.size)) / 2;
+    lines.forEach(function (l, i) { g.fillText(l, pad * PXPT, (top + i * lh + p.size / 2) * PXPT); });
+  }
+  place(it);
+}
+// Finds the word under the tap on the page image: its box, and the height of
+// its line (to guess the font size). Returns null on an empty spot.
+function detectWord(ux, uy, bgHex) {
+  var c = ED.canvas, s = ED.k * ED.px, g = c.getContext("2d");
+  var bg = [1, 3, 5].map(function (i) { return parseInt(bgHex.substr(i, 2), 16); });
+  var tx = Math.round(ux * s), ty = Math.round(uy * s), P = function (pt) { return Math.max(1, Math.round(pt * s)); };
+  var x0 = Math.max(0, tx - P(260)), x1 = Math.min(c.width, tx + P(260));
+  var y0 = Math.max(0, ty - P(40)), y1 = Math.min(c.height, ty + P(40));
+  var W = x1 - x0, H = y1 - y0, d;
+  if (W < 4 || H < 4) return null;
+  try { d = g.getImageData(x0, y0, W, H).data; } catch (e) { return null; }
+  function ink(x, y) {
+    var i = ((y - y0) * W + (x - x0)) * 4;
+    return Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 90;
+  }
+  function rowInk(y, a, b) { for (var x = Math.max(x0, a); x < Math.min(x1, b); x++) if (ink(x, y)) return true; return false; }
+  var hw = P(10), start = -1;
+  for (var dy = 0; dy <= P(7) && start < 0; dy++) {
+    if (ty + dy < y1 && rowInk(ty + dy, tx - hw, tx + hw)) start = ty + dy;
+    else if (ty - dy >= y0 && rowInk(ty - dy, tx - hw, tx + hw)) start = ty - dy;
+  }
+  if (start < 0) return null;
+  // The whole line's height (capitals and descenders of nearby words count).
+  var gapMax = P(1), top = start, bot = start, gap = 0, y, x;
+  for (y = start - 1; y >= y0; y--) { if (rowInk(y, x0, x1)) { top = y; gap = 0; } else if (++gap > gapMax) break; }
+  gap = 0;
+  for (y = start + 1; y < y1; y++) { if (rowInk(y, x0, x1)) { bot = y; gap = 0; } else if (++gap > gapMax) break; }
+  var bandH = bot - top + 1;
+  // Baseline: the lowest row that still has a good share of the line's ink
+  // (below it there are only descenders such as g, p, y).
+  var counts = [], most = 0, base = bot;
+  for (y = top; y <= bot; y++) {
+    var n = 0;
+    for (x = x0; x < x1; x++) if (ink(x, y)) n++;
+    counts.push(n); most = Math.max(most, n);
+  }
+  for (y = bot; y >= top; y--) if (counts[y - top] >= most * 0.35) { base = y; break; }
+  function colInk(x) { for (var yy = top; yy <= bot; yy++) if (ink(x, yy)) return true; return false; }
+  var cx = -1;
+  for (var dx = 0; dx <= hw && cx < 0; dx++) {
+    if (tx + dx < x1 && colInk(tx + dx)) cx = tx + dx;
+    else if (tx - dx >= x0 && colInk(tx - dx)) cx = tx - dx;
+  }
+  if (cx < 0) return null;
+  // A gap wider than about a fifth of the line height ends the word.
+  var wordGap = Math.max(2, Math.round(bandH * 0.22)), left = cx, right = cx;
+  gap = 0;
+  for (x = cx - 1; x >= x0; x--) { if (colInk(x)) { left = x; gap = 0; } else if (++gap > wordGap) break; }
+  gap = 0;
+  for (x = cx + 1; x < x1; x++) { if (colInk(x)) { right = x; gap = 0; } else if (++gap > wordGap) break; }
+  return { x: left / s, y: top / s, w: (right - left + 1) / s, h: bandH / s, base: (base + 1) / s, ascent: (base + 1 - top) / s };
+}
+// The page's own color around and under the box (the most common color there),
+// so the box blends in on white and on tinted pages.
+function sampleBg(it) {
+  var c = ED.canvas, s = ED.k * ED.px, g = c.getContext("2d");
+  var x0 = Math.max(0, Math.floor((it.x - 3) * s)), y0 = Math.max(0, Math.floor((it.y - 3) * s));
+  var x1 = Math.min(c.width, Math.ceil((it.x + it.w + 3) * s)), y1 = Math.min(c.height, Math.ceil((it.y + it.h + 3) * s));
+  if (x1 - x0 < 2 || y1 - y0 < 2) return "#ffffff";
+  var W = x1 - x0, H = y1 - y0, d, bins = {}, best = null;
+  try { d = g.getImageData(x0, y0, W, H).data; } catch (e) { return "#ffffff"; }
+  var step = Math.max(1, Math.round(Math.sqrt(W * H / 20000)));
+  for (var y = 0; y < H; y += step) for (var x = 0; x < W; x += step) {
+    var i = (y * W + x) * 4, key = (d[i] >> 4) + "," + (d[i + 1] >> 4) + "," + (d[i + 2] >> 4);
+    var b = bins[key] || (bins[key] = [0, 0, 0, 0]);
+    b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2];
+    if (!best || b[0] > best[0]) best = b;
+  }
+  function hx(v) { return ("0" + Math.round(v / best[0]).toString(16)).slice(-2); }
+  return "#" + hx(best[1]) + hx(best[2]) + hx(best[3]);
+}
+function newBox(ux, uy, bg, onWord) {
+  var p = { text: "", font: BOX.font, size: BOX.size, bold: BOX.bold, color: BOX.color, bg: bg };
+  var w = Math.min(ED.vp1.width * 0.45, 200), h = p.size * 1.2 + 2 * boxPad(p);
+  var it = makeItem("box", document.createElement("canvas"),
+    clamp(ux - w / 2, 0, ED.vp1.width - w), clamp(uy - h / 2, 0, ED.vp1.height - h), w, h);
+  it.p = p;
+  it.auto = sampleBg(it);
+  var word = onWord ? detectWord(ux, uy, it.auto) : null;
+  if (word) {
+    // Cover exactly the tapped word, with a font size close to the page's.
+    // Capitals and tall letters reach about 0.73 of the font size above the baseline.
+    p.size = snapSize(word.ascent / 0.73);
+    p.wrap = false;
+    var pad = boxPad(p);
+    it.x = word.x - pad; it.y = word.y - pad; it.w = word.w + 2 * pad; it.h = word.h + 2 * pad;
+    it.base = word.base - it.y; // the new text sits on the page's own baseline
+    it.auto = sampleBg(it);
+  }
+  renderItem(it);
+  editBox(it, true);
+}
+function visibleCenter() {
+  var r = $("stage").getBoundingClientRect(), m = $("main").getBoundingClientRect();
+  return [(m.left + m.width / 2 - r.left) / ED.k, (m.top + Math.min(m.height, 500) / 3 - r.top) / ED.k];
+}
+
+// ----- the box settings sheet -----
+
+function editBox(it, isNew) {
+  if (EDIT) closeBox(true);
+  EDIT = { it: it, isNew: isNew, saved: { p: JSON.parse(JSON.stringify(it.p)), x: it.x, y: it.y, w: it.w, h: it.h, base: it.base } };
+  var p = it.p;
+  $("textTitle").textContent = p.bg === "none" ? "Text" : "Box";
+  $("textIn").value = p.text;
+  $("fontSel").value = String(p.font);
+  $("boldBtn").classList.toggle("on", p.bold);
+  $("sizeVal").textContent = p.size + " pt";
+  swatches("textColors", function (c) { p.color = c; boxChanged(); }, p.color);
+  boxSwatches();
+  $("textDel").hidden = isNew;
+  it.el.classList.add("active");
+  $("editor").classList.add("sheetOpen");
+  show("textModal", true);
+  setTimeout(function () {
+    var r = it.el.getBoundingClientRect(), m = $("main").getBoundingClientRect();
+    $("main").scrollTop += r.top - m.top - 40;
+    $("textIn").focus();
+  }, 60);
+}
+function boxSwatches() {
+  var it = EDIT.it, row = $("boxColors"); row.innerHTML = "";
+  [["auto", "Auto"], ["#ffffff", ""], ["#000000", ""], ["none", "None"]].forEach(function (o) {
+    var b = document.createElement("button");
+    b.className = "sw lbl" + (it.p.bg === o[0] ? " on" : "");
+    b.style.background = o[0] === "auto" ? it.auto : o[0] === "none" ? "transparent" : o[0];
+    b.style.color = o[0] === "none" ? "var(--text)" : "#888";
+    b.textContent = o[0] === "auto" ? "A" : o[0] === "none" ? "∅" : "";
+    b.title = o[1];
+    b.onclick = function () {
+      if (o[0] === "auto") it.auto = sampleBg(it); // the color where the box is now
+      it.p.bg = o[0]; boxSwatches(); boxChanged();
+    };
+    row.appendChild(b);
+  });
+}
+function boxChanged() {
+  var it = EDIT.it, p = it.p;
+  p.text = $("textIn").value;
+  BOX = { font: p.font, size: p.size, bold: p.bold, color: p.color };
+  renderItem(it);
+}
+function closeBox(keep) {
+  var e = EDIT; if (!e) return;
+  EDIT = null;
+  show("textModal", false);
+  $("editor").classList.remove("sheetOpen");
+  e.it.el.classList.remove("active");
+  if (!keep) {
+    if (e.isNew) return removeItem(e.it);
+    var s = e.saved; e.it.p = s.p; e.it.x = s.x; e.it.y = s.y; e.it.w = s.w; e.it.h = s.h; e.it.base = s.base;
+    renderItem(e.it);
+    return;
+  }
+  // An empty box without a color does nothing; drop it.
+  if (!e.it.p.text.trim() && e.it.p.bg === "none") removeItem(e.it);
+}
+function changeSize(d) {
+  if (!EDIT) return;
+  var p = EDIT.it.p, steps = SIZES;
+  var i = steps.indexOf(p.size); if (i < 0) i = steps.findIndex(function (v) { return v > p.size; }) - (d > 0 ? 1 : 0);
+  p.size = steps[clamp(i + d, 0, steps.length - 1)];
+  $("sizeVal").textContent = p.size + " pt";
+  boxChanged();
+}
+
+async function applyEditor() {
+  if (EDIT) closeBox(true);
+  var items = ED.items.filter(function (it) { return it.kind !== "box" || it.p.text.trim() || it.p.bg !== "none"; });
+  if (!items.length) return closeEditor();
+  var ed = ED;
+  var ok = await change("Applying…", async function (doc) {
+    var page = doc.getPage(ed.index), R = norm(ed.vp1.rotation);
+    for (var n = 0; n < items.length; n++) {
+      var it = items[n];
+      if (it.kind === "box") renderItem(it);
+      var png = await canvasPng(doc, it.canvas);
+      // The item's lower-left corner on screen, in PDF coordinates; turning
+      // it by the page rotation makes it upright where the user placed it.
+      var p = ed.vp1.convertToPdfPoint(it.x, it.y + it.h);
+      page.drawImage(png, { x: p[0], y: p[1], width: it.w, height: it.h, rotate: PDFLib.degrees(R) });
+    }
+  });
+  if (ok) { closeEditor(); toast("Added to page " + (ed.index + 1)); }
+}
+
+// signature
+var SIG = { color: "#1f3fbf", strokes: [], cur: null };
+function openSig() {
+  swatches("sigColors", function (c) { SIG.color = c; drawSig(); }, SIG.color, ["#000000", "#1f3fbf"]);
+  show("sigModal", true);
+  var pad = $("sigPad"), dpr = window.devicePixelRatio || 1;
+  pad.width = pad.clientWidth * dpr; pad.height = pad.clientHeight * dpr;
+  SIG.strokes = []; drawSig();
+}
+function sigPoint(e) {
+  var r = $("sigPad").getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+}
+function drawSig(target, box) {
+  var c = target || $("sigPad"), g = c.getContext("2d");
+  g.clearRect(0, 0, c.width, c.height);
+  g.strokeStyle = SIG.color; g.lineCap = g.lineJoin = "round";
+  var W = $("sigPad").width, H = $("sigPad").height;
+  var ox = box ? box[0] : 0, oy = box ? box[1] : 0, sc = box ? box[2] : 1;
+  g.lineWidth = 3 * (window.devicePixelRatio || 1) * sc;
+  SIG.strokes.forEach(function (s) {
+    g.beginPath();
+    s.forEach(function (p, k) {
+      var x = (p[0] * W - ox) * sc, y = (p[1] * H - oy) * sc;
+      if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    });
+    if (s.length === 1) g.lineTo((s[0][0] * W - ox) * sc + 0.1, (s[0][1] * H - oy) * sc);
+    g.stroke();
+  });
+}
+function useSig() {
+  if (!SIG.strokes.length) return toast("Sign in the box first.");
+  var W = $("sigPad").width, H = $("sigPad").height, lw = 3 * (window.devicePixelRatio || 1);
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  SIG.strokes.forEach(function (s) { s.forEach(function (p) {
+    x0 = Math.min(x0, p[0] * W); y0 = Math.min(y0, p[1] * H); x1 = Math.max(x1, p[0] * W); y1 = Math.max(y1, p[1] * H);
+  }); });
+  x0 -= lw * 2; y0 -= lw * 2; x1 += lw * 2; y1 += lw * 2;
+  // Twice the pad's resolution, trimmed to the ink.
+  var sc = 2, c = document.createElement("canvas");
+  c.width = Math.ceil((x1 - x0) * sc); c.height = Math.ceil((y1 - y0) * sc);
+  drawSig(c, [x0, y0, sc]);
+  show("sigModal", false);
+  var w = Math.min(ED.vp1.width * 0.4, c.width / sc / (window.devicePixelRatio || 1) / ED.k), h = w * c.height / c.width;
+  var ctr = visibleCenter();
+  makeItem("sig", c, clamp(ctr[0] - w / 2, 0, ED.vp1.width - w), clamp(ctr[1] - h / 2, 0, ED.vp1.height - h), w, h);
+}
+(function () {
+  var pad = $("sigPad");
+  pad.addEventListener("pointerdown", function (e) {
+    e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+    SIG.cur = [sigPoint(e)]; SIG.strokes.push(SIG.cur); drawSig();
+  });
+  pad.addEventListener("pointermove", function (e) { if (SIG.cur) { SIG.cur.push(sigPoint(e)); drawSig(); } });
+  ["pointerup", "pointercancel"].forEach(function (t) { pad.addEventListener(t, function () { SIG.cur = null; }); });
+})();
+
+// ---------- small UI helpers ----------
+
+function swatches(id, pick, current, list) {
+  var row = $(id); row.innerHTML = "";
+  (list || COLORS).forEach(function (c) {
+    var b = document.createElement("button"); b.className = "sw" + (c === current ? " on" : ""); b.style.background = c;
+    b.onclick = function () { [].forEach.call(row.children, function (x) { x.classList.remove("on"); }); b.classList.add("on"); pick(c); };
+    row.appendChild(b);
+  });
+}
+function segment(id, opts, pick, current) {
+  var row = $(id); row.innerHTML = "";
+  opts.forEach(function (o) {
+    var b = document.createElement("button"); b.textContent = o[0]; b.className = o[1] === current ? "on" : "";
+    b.onclick = function () { [].forEach.call(row.children, function (x) { x.classList.remove("on"); }); b.classList.add("on"); pick(o[1]); };
+    row.appendChild(b);
+  });
+}
+
+// ---------- saving ----------
+
+function outName() { return S.name.replace(/\.pdf$/i, "") + " (edited).pdf"; }
+function toBase64(bytes) {
+  var s = "", CH = 0x8000;
+  for (var i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(s);
+}
+function fromBase64(b64) {
+  var bin = atob(b64), out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function save() {
+  if (!S.pdf) return;
+  if (ED && ED.items.length && !confirm("The text or signature on this page is not applied yet. Save without it?")) return;
+  if (IN_APP) {
+    if (!saveWaiter) return toast("DocuLens is not ready to save yet; try again.");
+    outB64 = toBase64(S.bytes);
+    var cb = saveWaiter; saveWaiter = null;
+    cb({ name: outName(), length: outB64.length, pages: S.pdf.numPages });
+    return;
+  }
+  $("saveTitle").textContent = outName();
+  $("saveShare").hidden = !(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], "a.pdf", { type: "application/pdf" })] }));
+  show("saveModal", true);
+}
+async function shareFile() {
+  show("saveModal", false);
+  var file = new File([S.bytes], outName(), { type: "application/pdf" });
+  try { await navigator.share({ files: [file] }); S.edits = false; }
+  catch (e) { if (e && e.name !== "AbortError") toast("Error: " + errText(e)); }
+}
+function downloadFile() {
+  show("saveModal", false);
+  var url = URL.createObjectURL(new Blob([S.bytes], { type: "application/pdf" }));
+  var a = document.createElement("a"); a.href = url; a.download = outName();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  S.edits = false;
+}
+
+// ---------- Scriptable bridge ----------
+
+var chunks = [], saveWaiter = null, outB64 = "";
+function addChunk(s) { chunks.push(s); return chunks.length; }
+function startWithChunks(name, cb) {
+  IN_APP = true;
+  // Scriptable shows its own Close button; opening other files is done from the script.
+  $("openBtn").style.visibility = "hidden";
+  var b64 = chunks.join(""); chunks = [];
+  openBytes(fromBase64(b64), name).then(function (ok) { cb({ ok: ok }); }, function (e) { cb({ ok: false, error: errText(e) }); });
+}
+function waitForSave(cb) { saveWaiter = cb; }
+function getChunk(i, size) { return outB64.slice(i * size, (i + 1) * size); }
+function savedInApp(msg) { S.edits = false; toast(msg); }
+function bridgeReady() { return true; }
+
+// ---------- wiring ----------
+
+function pickFile(input) { input.value = ""; input.click(); }
+async function fileChosen(input, then) {
+  var f = input.files && input.files[0]; if (!f) return;
+  if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return toast("Choose a PDF file.");
+  await then(f);
+}
+
+$("ver").textContent = "DocuLens " + VERSION;
+$("welcomeOpen").onclick = function () { pickFile($("fileOpen")); };
+$("openBtn").onclick = function () {
+  if (S.edits && !confirm("Open another PDF? Unsaved changes will be lost.")) return;
+  pickFile($("fileOpen"));
+};
+$("fileOpen").onchange = function () {
+  fileChosen($("fileOpen"), async function (f) { await openBytes(new Uint8Array(await f.arrayBuffer()), f.name); });
+};
+$("fileAdd").onchange = function () { fileChosen($("fileAdd"), addPdf); };
+$("undoBtn").onclick = function () { if (ED) closeEditor(); undo(); };
+$("saveBtn").onclick = save;
+$("editBtn").onclick = openEditor;
+$("rotBtn").onclick = rotatePage;
+$("leftBtn").onclick = function () { movePage(-1); };
+$("rightBtn").onclick = function () { movePage(1); };
+$("delBtn").onclick = deletePage;
+$("addBtn").onclick = function () { pickFile($("fileAdd")); };
+$("wmBtn").onclick = openWatermark;
+$("wmOp").oninput = function () { $("wmOpVal").textContent = this.value + "%"; };
+$("wmOk").onclick = applyWatermark;
+$("cancelEdit").onclick = function () {
+  if (ED.items.length && !confirm("Discard the text and signatures on this page?")) return;
+  closeEditor();
+};
+$("applyEdit").onclick = applyEditor;
+$("boxBtn").onclick = function () { var c = visibleCenter(); newBox(c[0], c[1], "auto"); };
+$("textBtn").onclick = function () { var c = visibleCenter(); newBox(c[0], c[1], "none"); };
+$("textOk").onclick = function () { closeBox(true); };
+$("textCancel").onclick = function () { closeBox(false); };
+$("textDel").onclick = function () { var it = EDIT.it; closeBox(true); removeItem(it); };
+$("textIn").oninput = boxChanged;
+$("fontSel").innerHTML = FONTS.map(function (f, i) { return '<option value="' + i + '">' + f[0] + "</option>"; }).join("");
+$("fontSel").onchange = function () { if (EDIT) { EDIT.it.p.font = +this.value; boxChanged(); } };
+$("boldBtn").onclick = function () { if (EDIT) { EDIT.it.p.bold = !EDIT.it.p.bold; this.classList.toggle("on", EDIT.it.p.bold); boxChanged(); } };
+$("sizeUp").onclick = function () { changeSize(1); };
+$("sizeDown").onclick = function () { changeSize(-1); };
+$("zoomIn").onclick = function () { zoomBy(1.5); };
+$("zoomOut").onclick = function () { zoomBy(1 / 1.5); };
+// Tapping an empty spot of the page opens a box there.
+$("stage").addEventListener("click", function (e) {
+  if (!ED || e.target.closest(".item")) return;
+  if (EDIT) return closeBox(true); // first tap outside finishes the open box
+  var r = $("stage").getBoundingClientRect();
+  newBox((e.clientX - r.left) / ED.k, (e.clientY - r.top) / ED.k, "auto", true);
+});
+$("sigBtn").onclick = openSig;
+$("sigClear").onclick = function () { SIG.strokes = []; drawSig(); };
+$("sigOk").onclick = useSig;
+$("saveShare").onclick = shareFile;
+$("saveDownload").onclick = downloadFile;
+[].forEach.call(document.querySelectorAll("[data-close]"), function (b) {
+  b.onclick = function () { b.closest(".modal").hidden = true; };
+});
+window.addEventListener("beforeunload", function (e) { if (S.edits && !IN_APP) { e.preventDefault(); e.returnValue = ""; } });
+// Start loading the libraries right away so opening the first PDF is quick.
+libs().catch(function () {});
+</script>
+</body>
+</html>

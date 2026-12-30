@@ -14,7 +14,8 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `photo-editor.html` | The photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages: automatic face and private-text blurring, a check before sharing, the photo's metadata, crop, shapes, watermark, merge, screenshot stitching and batch processing. |
 | `budget-tracker.js` | Monthly budget: income and expenses by type, what is left in large type, a spending forecast and report, and a widget. |
 | `story-reader.js` | English short stories for your level (A1–C2), 5–10 minutes each. Tap a word for its meaning; mark stories as read. |
-| `doculens.js` | Opens a PDF to preview it, see its name and size, save a copy, export it to Files or share it. |
+| `doculens.js` | PDF editor: rotate, delete and reorder pages, merge PDFs, add text, a signature or a watermark; preview, save, export and share. |
+| `doculens.html` | The DocuLens editor as a web page (GitHub Pages). The script opens it, and it also works on its own in Safari. |
 
 Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
 
@@ -299,13 +300,33 @@ To rebuild the library (e.g. after adding books to `BOOKS` in the build script):
 
 Run **DocuLens** in Scriptable → *Choose PDF*, or share a PDF from Files, Mail or Safari → **Run Script** → **DocuLens**. Then:
 
+- **Edit PDF**: opens the editor (below). When you tap **Save** there, the edited PDF goes to the Files app, and DocuLens keeps working with the edited version, so you can preview or share it after closing the editor.
 - **Preview PDF**: opens the document full screen.
 - **Document Information**: file name, format and size.
 - **Save a Copy**: saves `Copy_<name>.pdf` to iCloud Drive → Scriptable (or On My iPhone → Scriptable when iCloud is off). An existing copy is never overwritten; a number is added instead.
 - **Export to Files**: pick any folder in the Files app.
 - **Share PDF**: opens the share sheet. If an app receives only the file path as text, use *Export to Files* instead.
 
-The PDF is not changed and nothing is uploaded. Text recognition (OCR) is not included.
+### Editing
+
+| Tool | Use |
+|---|---|
+| **Rotate** | Turns the selected page 90° clockwise |
+| **◀ Move / Move ▶** | Moves the selected page one place earlier or later |
+| **Delete** | Removes the selected page |
+| **Add PDF** | Adds every page of another PDF at the end (merge) |
+| **Edit page** | Opens the selected page large (zoom with **+** / **−**). **Tap a word** to correct it: a box covers exactly that word in the page's own color (also on tinted backgrounds), and you type the correct text, which sits on the original line at a matching size. Choose the **font** (Helvetica, Arial, Times New Roman, Georgia, Courier New, Verdana, Avenir Next), **bold**, **size** (A− / A+), text color and box color (A = page color, white, black, or none). **Box** adds an empty cover box, **Text** a text without a box, **Signature** your signature drawn with a finger. Drag to move, **⤡** to resize, tap a box to change it, **✕** to remove it, then **Apply** |
+| **Watermark** | Puts a diagonal text on every page, with color, size and opacity (e.g. "Only for X Bank, 2026") |
+
+Tap a page to select it (double-tap opens it for editing). **Undo** reverts the last change, up to 15 steps.
+
+Corrections cover the old text rather than changing it inside the PDF (that is how PDF works, see the question below). New text and signatures are added as sharp images, so every language and emoji works, but they are not selectable or searchable afterwards. If the new word is shorter, a small gap stays where the old one was; the font is the closest one you pick, not necessarily the PDF's own. For a perfect result, fix the original document (Word, Pages, Google Docs…) and export the PDF again. Password-protected PDFs cannot be edited.
+
+**Why can't the existing text just be edited?** A PDF stores each page as drawing instructions ("draw these letters at this spot"), not as paragraphs. Words are often split into pieces, fonts usually contain only the letters the document uses, and nothing reflows when text gets longer. Desktop editors guess their way around this; DocuLens covers and rewrites instead.
+
+**In Safari:** DocuLens → *Edit in Safari*, or open `https://mehmetcantozlu.github.io/metadata-remover/doculens.html` (Safari → Share → **Add to Home Screen** to use it like an app). Choose the PDF there; **Save** → *Share / Save to Files…* or *Download*. This also works when the editor inside Scriptable shows a black screen.
+
+The PDF never leaves the phone. The editor uses pdf-lib (MIT) to change the PDF and pdf.js (Apache 2.0) to show its pages; both are downloaded from jsDelivr the first time (about 2.5 MB) and then cached. GitHub Pages must be turned on for the repository (see [Photo Editor in Safari](#photo-editor-in-safari-web-version)); `doculens.html` is a plain file, nothing needs to be built.
 
 ## Market Widget
 

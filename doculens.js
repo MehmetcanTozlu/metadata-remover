@@ -3,15 +3,18 @@
 // icon-color: deep-blue; icon-glyph: file-pdf;
 
 // DocuLens
-// Open a PDF, preview it, see its details, save a copy, export it to Files
-// or share it. Works from the share sheet too (Share a PDF → Run Script →
-// DocuLens). Everything runs on the device; nothing is uploaded.
+// Open a PDF, preview it, edit it (rotate, delete and reorder pages, merge,
+// add text, a signature or a watermark), save a copy, export it to Files or
+// share it. Works from the share sheet too (Share a PDF → Run Script →
+// DocuLens). The PDF never leaves the device: the editor page
+// (doculens.html on GitHub Pages) does all its work on the phone.
 
-const VERSION = "0.2.0"
+const VERSION = "0.3.0"
 const APP_NAME = "DocuLens"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/doculens.js"
+const EDITOR_URL = "https://mehmetcantozlu.github.io/metadata-remover/doculens.html"
 
 // ---------- helpers ----------
 
@@ -200,6 +203,68 @@ async function sharePDF(data, filename) {
   await ShareSheet.present([tempPath])
 }
 
+// ---------- editor ----------
+
+const TIMEOUT = "timeout"
+function sleep(ms) { return new Promise((resolve) => Timer.schedule(ms, false, resolve)) }
+function within(ms, promise) { return Promise.race([promise, sleep(ms).then(() => TIMEOUT)]) }
+
+// Opens the PDF in the editor page. Returns the edited PDF when it was saved
+// at least once, otherwise null.
+async function editPDF(data, filename) {
+  const wv = new WebView()
+  await within(20000, wv.loadURL(EDITOR_URL))
+  let ready = false
+  try { ready = (await within(5000, wv.evaluateJavaScript("typeof bridgeReady === 'function' && bridgeReady()"))) === true } catch (e) {}
+  if (!ready) {
+    await info("Editor not available",
+      "The editor page could not be opened. Check your internet connection.\n\n" +
+      "If doculens.html was just uploaded to GitHub, GitHub Pages can take a few minutes.")
+    return null
+  }
+
+  // Give a closing picker or menu time to go away before showing the page.
+  await sleep(700)
+  let open = true
+  const closed = wv.present(true).then(() => { open = false })
+  await sleep(1200)
+
+  const CHUNK = 256 * 1024
+  const b64 = data.toBase64String()
+  const parts = Math.ceil(b64.length / CHUNK)
+  for (let i = 0; i < parts && open; i++) {
+    const r = await within(15000, wv.evaluateJavaScript(`addChunk(${JSON.stringify(b64.slice(i * CHUNK, (i + 1) * CHUNK))})`))
+    if (r === TIMEOUT) { await closed; return null }
+  }
+  if (!open) return null
+
+  const started = await Promise.race([
+    within(90000, wv.evaluateJavaScript(`startWithChunks(${JSON.stringify(filename)}, completion)`, true)),
+    closed.then(() => null),
+  ])
+  if (!started || started === TIMEOUT || !started.ok) { await closed; return null }
+
+  let result = null
+  while (open) {
+    const req = await Promise.race([wv.evaluateJavaScript("waitForSave(completion)", true), closed.then(() => null)])
+    if (!req || !open) break
+    try {
+      let out = ""
+      const n = Math.ceil(req.length / CHUNK)
+      for (let i = 0; i < n; i++) out += await wv.evaluateJavaScript(`getChunk(${i}, ${CHUNK})`)
+      const pdf = Data.fromBase64String(out)
+      if (!pdf) throw new Error("Could not read the edited PDF.")
+      result = pdf
+      let saved = null
+      try { saved = await DocumentPicker.exportData(pdf, req.name) } catch (e) { saved = null }
+      await wv.evaluateJavaScript(`savedInApp(${JSON.stringify(saved && saved.length ? "Saved to Files ✓" : "Not saved to Files · the edits stay in DocuLens")})`)
+    } catch (e) {
+      await wv.evaluateJavaScript(`toast(${JSON.stringify("Error: " + errorText(e))})`)
+    }
+  }
+  return result
+}
+
 // ---------- update ----------
 
 async function update() {
@@ -230,13 +295,14 @@ async function update() {
 // ---------- document menu ----------
 
 async function documentMenu(path, data) {
-  const doc = documentInfo(path, data)
+  let doc = documentInfo(path, data)
 
   while (true) {
     const action = await choose(
       APP_NAME,
       doc.name + "\n" + doc.size,
       [
+        "Edit PDF",
         "Preview PDF",
         "Document Information",
         "Save a Copy",
@@ -249,15 +315,23 @@ async function documentMenu(path, data) {
 
     try {
       if (action === 0) {
-        await previewPDF(data, doc.name)
+        const edited = await editPDF(data, doc.name)
+        if (edited) {
+          // Keep working with the edited version: preview, share, save…
+          data = edited
+          const name = doc.name.replace(/( \(edited\))?\.pdf$/i, "") + " (edited).pdf"
+          doc = Object.assign(documentInfo(name, data), { name })
+        }
       } else if (action === 1) {
-        await showDocumentInfo(doc)
+        await previewPDF(data, doc.name)
       } else if (action === 2) {
+        await showDocumentInfo(doc)
+      } else if (action === 3) {
         const { outputPath, label } = saveCopy(data, doc.name)
         await info("Saved", "Copy saved to " + label + ":\n\n" + getFileName(outputPath))
-      } else if (action === 3) {
-        await exportPDF(data, doc.name)
       } else if (action === 4) {
+        await exportPDF(data, doc.name)
+      } else if (action === 5) {
         await sharePDF(data, doc.name)
       }
     } catch (error) {
@@ -284,19 +358,25 @@ async function main() {
   const action = await choose(
     APP_NAME + " " + VERSION,
     "Select a PDF document to get started.",
-    ["Choose PDF", "Check for updates", "About"]
+    ["Choose PDF", "Edit in Safari", "Check for updates", "About"]
   )
 
   if (action === 1) {
-    await update()
+    // Same editor as a web page; choose the PDF again there.
+    Safari.open(EDITOR_URL)
     return
   }
 
   if (action === 2) {
+    await update()
+    return
+  }
+
+  if (action === 3) {
     await info(
       APP_NAME,
-      "Preview, inspect, save, export and share PDF files.\n\n" +
-      "Everything runs on the device.\n" +
+      "Edit, preview, inspect, save, export and share PDF files.\n\n" +
+      "The PDF never leaves the device. The editor's libraries (pdf-lib, pdf.js) are downloaded from jsDelivr the first time.\n" +
       "Version: " + VERSION
     )
     return
