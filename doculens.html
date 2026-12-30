@@ -59,6 +59,7 @@
   .row.nowrap { flex-wrap: nowrap; gap: 6px; }
   .tog { border: 1px solid var(--line); min-width: 42px; }
   .tog.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tog.al { min-width: 36px; padding-left: 4px; padding-right: 4px; }
   .sw.lbl { font-size: 13px; font-weight: 700; border-color: var(--line); }
   .sw.lbl.on { border-color: var(--text); }
   #stage canvas.page { display: block; }
@@ -172,6 +173,17 @@
     <button id="sizeDown" class="tog">A−</button>
     <button id="sizeUp" class="tog">A+</button>
   </div>
+  <div id="sizeNote" class="unit" style="min-height:0;margin-top:2px"></div>
+  <div class="row nowrap" style="margin-top:8px" id="alignRow">
+    <span class="unit">Align</span>
+    <button class="tog al" data-ha="l" aria-label="Align left">⇤</button>
+    <button class="tog al" data-ha="c" aria-label="Align center">↔</button>
+    <button class="tog al" data-ha="r" aria-label="Align right">⇥</button>
+    <span style="flex:1"></span>
+    <button class="tog al" data-va="t" aria-label="Align top">⤒</button>
+    <button class="tog al" data-va="m" aria-label="Align middle">↕</button>
+    <button class="tog al" data-va="b" aria-label="Align bottom">⤓</button>
+  </div>
   <div class="row nowrap" style="margin-top:8px">
     <span class="unit">Box</span>
     <input id="boxW" class="num" type="text" inputmode="decimal" autocomplete="off" aria-label="Box width">
@@ -228,7 +240,7 @@
 // DocuLens PDF editor. Runs in Safari (GitHub Pages) and inside the DocuLens
 // Scriptable script, which sends the PDF in with addChunk/startWithChunks and
 // takes the result back with waitForSave/getChunk.
-var VERSION = "0.5.0";
+var VERSION = "0.5.1";
 var PDFLIB_URL = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
 var PDFJS_ROOT = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
 var PDFJS_BUILD = PDFJS_ROOT + "legacy/build/";
@@ -736,8 +748,63 @@ function wrapLines(g, text, maxW) {
   });
   return out;
 }
+// Left edge of a line for the horizontal alignment, in canvas pixels.
+function alignX(g, line, pad, w, ha) {
+  var lw = g.measureText(line).width;
+  if (ha === "c") return (w * PXPT - lw) / 2;
+  if (ha === "r") return (w - pad) * PXPT - lw;
+  return pad * PXPT;
+}
+
+// A box sized by hand: the text is laid out inside it and always stays
+// visible. It keeps the chosen size when it fits and gets smaller when the
+// box is too small for it (it grows back when the box gets bigger again).
+function renderManual(it) {
+  var p = it.p, c = it.canvas, g = c.getContext("2d");
+  var size = p.size, pad, lines, lh, m, asc, desc;
+  function layout(sz) {
+    pad = Math.min(Math.max(1, sz * 0.08), it.w * 0.1, it.h * 0.1);
+    g.font = fontCss({ font: p.font, bold: p.bold, italic: p.italic, size: sz }, PXPT);
+    var inner = (it.w - 2 * pad) * PXPT;
+    lines = !p.text ? [] : p.wrap === false ? p.text.split("\n") : wrapLines(g, p.text, inner);
+    lh = sz * 1.15;
+    m = g.measureText("ÇŞÖÜİĞgjpqy" + lines.join(""));
+    asc = (m.actualBoundingBoxAscent || sz * PXPT * 0.8) / PXPT;
+    desc = (m.actualBoundingBoxDescent || sz * PXPT * 0.2) / PXPT;
+    var wide = 0;
+    lines.forEach(function (l) { wide = Math.max(wide, g.measureText(l).width / PXPT); });
+    var tall = (lines.length - 1) * lh + asc + desc;
+    return wide <= it.w - 2 * pad + 0.01 && tall <= it.h - 2 * pad + 0.01;
+  }
+  if (!layout(size)) {
+    // Find the largest size up to the chosen one that fits.
+    var lo = 0.1, hi = size;
+    for (var k = 0; k < 18; k++) { var mid = (lo + hi) / 2; if (layout(mid)) lo = mid; else hi = mid; }
+    size = Math.floor(lo * 10) / 10 || lo;
+    layout(size);
+  }
+  it.fs = size;
+  c.width = Math.max(1, Math.round(it.w * PXPT)); c.height = Math.max(1, Math.round(it.h * PXPT));
+  g = c.getContext("2d");
+  var bg = p.bg === "auto" ? it.auto : p.bg;
+  if (bg && bg !== "none") { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
+  if (!lines.length) return place(it);
+  g.font = fontCss({ font: p.font, bold: p.bold, italic: p.italic, size: size }, PXPT);
+  g.fillStyle = p.color; g.textBaseline = "alphabetic";
+  var block = (lines.length - 1) * lh + asc + desc;
+  var first = p.va === "t" ? pad + asc : p.va === "b" ? it.h - pad - block + asc : (it.h - block) / 2 + asc;
+  // A box made over a word keeps the line of the page while the text fits
+  // there, until a vertical alignment is picked.
+  if (!p.va && it.base != null && lines.length === 1 && size === p.size &&
+      it.base - asc >= pad - 0.01 && it.base + desc <= it.h - pad + 0.01) first = it.base;
+  lines.forEach(function (l, i) { g.fillText(l, alignX(g, l, pad, it.w, p.ha), (first + i * lh) * PXPT); });
+  place(it);
+}
+
 function renderItem(it) {
   if (it.kind !== "box") return place(it);
+  if (it.manual) return renderManual(it);
+  it.fs = it.p.size;
   var p = it.p, pad = boxPad(p), lh = p.size * 1.15, c = it.canvas, g = c.getContext("2d");
   g.font = fontCss(p, PXPT);
   var lines;
@@ -755,9 +822,7 @@ function renderItem(it) {
     lines = p.text ? wrapLines(g, p.text, (it.w - 2 * pad) * PXPT) : [];
   }
   var onBase = it.base != null && lines.length <= 1;
-  if (it.manual) {
-    // Sized by hand: keep exactly that size; text that doesn't fit is cut off.
-  } else if (onBase) {
+  if (onBase) {
     // Room for tall letters above the baseline and descenders below it.
     var up = p.size * 0.8 + pad - it.base;
     if (up > 0) { it.y -= up; it.h += up; it.base += up; }
@@ -773,11 +838,11 @@ function renderItem(it) {
   g.font = fontCss(p, PXPT); g.fillStyle = p.color;
   if (onBase) {
     g.textBaseline = "alphabetic";
-    if (lines.length) g.fillText(lines[0], pad * PXPT, it.base * PXPT);
+    if (lines.length) g.fillText(lines[0], alignX(g, lines[0], pad, it.w, p.ha), it.base * PXPT);
   } else {
     g.textBaseline = "middle";
     var top = (it.h - ((lines.length - 1) * lh + p.size)) / 2;
-    lines.forEach(function (l, i) { g.fillText(l, pad * PXPT, (top + i * lh + p.size / 2) * PXPT); });
+    lines.forEach(function (l, i) { g.fillText(l, alignX(g, l, pad, it.w, p.ha), (top + i * lh + p.size / 2) * PXPT); });
   }
   place(it);
 }
@@ -853,7 +918,7 @@ function sampleBg(it) {
   return "#" + hx(best[1]) + hx(best[2]) + hx(best[3]);
 }
 function newBox(ux, uy, bg, onWord) {
-  var p = { text: "", font: BOX.font, size: BOX.size, bold: BOX.bold, italic: BOX.italic, color: BOX.color, bg: bg };
+  var p = { text: "", font: BOX.font, size: BOX.size, bold: BOX.bold, italic: BOX.italic, color: BOX.color, ha: BOX.ha, bg: bg };
   var w = Math.min(ED.vp1.width * 0.45, 200), h = p.size * 1.2 + 2 * boxPad(p);
   var it = makeItem("box", document.createElement("canvas"),
     clamp(ux - w / 2, 0, ED.vp1.width - w), clamp(uy - h / 2, 0, ED.vp1.height - h), w, h);
@@ -921,8 +986,17 @@ function boxSwatches() {
 }
 function num(v) { return String(Math.round(v * 10) / 10); }
 function readNum(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return isFinite(v) ? v : NaN; }
+function showAlign() {
+  var p = EDIT.it.p;
+  document.querySelectorAll("#alignRow .al").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.ha ? (p.ha || "l") === b.dataset.ha : !!p.va && p.va === b.dataset.va);
+  });
+}
 function showBoxSize() {
   if (!EDIT) return;
+  showAlign();
+  var it = EDIT.it, small = it.fs && it.fs < it.p.size - 0.05;
+  $("sizeNote").textContent = small ? "shown at " + num(it.fs) + " pt to fit the box" : "";
   if (document.activeElement !== $("boxW")) $("boxW").value = num(EDIT.it.w);
   if (document.activeElement !== $("boxH")) $("boxH").value = num(EDIT.it.h);
 }
@@ -930,7 +1004,7 @@ function boxChanged() {
   if (!EDIT) return;
   var it = EDIT.it, p = it.p;
   p.text = $("textIn").value;
-  BOX = { font: p.font, size: p.size, bold: p.bold, italic: !!p.italic, color: p.color };
+  BOX = { font: p.font, size: p.size, bold: p.bold, italic: !!p.italic, color: p.color, ha: p.ha };
   renderItem(it);
   showBoxSize();
   var f = FONTS[p.font];
@@ -1190,6 +1264,15 @@ $("boxW").oninput = function () { var v = readNum("boxW"); if (EDIT && v > 0) { 
 $("boxH").oninput = function () { var v = readNum("boxH"); if (EDIT && v > 0) { EDIT.it.h = Math.max(MIN_PT, v); EDIT.it.manual = true; boxChanged(); } };
 ["sizeIn", "boxW", "boxH"].forEach(function (id) { $(id).onblur = function () { if (EDIT) { $("sizeIn").value = num(EDIT.it.p.size); showBoxSize(); } }; });
 $("fitBtn").onclick = fitBox;
+document.querySelectorAll("#alignRow .al").forEach(function (b) {
+  b.onclick = function () {
+    if (!EDIT) return;
+    var p = EDIT.it.p;
+    if (b.dataset.ha) p.ha = b.dataset.ha; else p.va = b.dataset.va;
+    BOX.ha = p.ha;
+    boxChanged();
+  };
+});
 $("sizeUp").onclick = function () { changeSize(1); };
 $("sizeDown").onclick = function () { changeSize(-1); };
 $("zoomIn").onclick = function () { zoomBy(1.5); };
