@@ -9,7 +9,7 @@
 // is carried over to the copy. Everything runs on the device; photos are
 // never uploaded anywhere.
 
-const VERSION = "1.0.0"
+const VERSION = "1.0.1"
 
 // After uploading to GitHub, replace YOUR_USERNAME with your GitHub username.
 const UPDATE_URL =
@@ -72,6 +72,17 @@ async function deliver(cleanImages) {
   }
 }
 
+// "1.10.0" > "1.9.0"; also rejects a cut-off download (no Script.complete() at the end)
+function isNewerVersion(remote, local, code) {
+  if (!/Script\.complete\(\)\s*\}\s*$/.test(code)) return false
+  const a = String(remote).split(".").map((n) => parseInt(n, 10) || 0)
+  const b = String(local).split(".").map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  }
+  return false
+}
+
 async function update() {
   if (UPDATE_URL.includes("YOUR_USERNAME")) {
     await info("Updates not configured", "Set your GitHub username in the UPDATE_URL line of the script.")
@@ -85,7 +96,7 @@ async function update() {
   }
   const m = code.match(/const VERSION = "([^"]+)"/)
   const remote = m ? m[1] : "?"
-  if (remote === VERSION) {
+  if (!isNewerVersion(remote, VERSION, code)) {
     await info("Up to date", `You are already on the latest version (${VERSION}).`)
     return
   }

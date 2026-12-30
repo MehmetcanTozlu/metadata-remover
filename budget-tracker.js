@@ -11,7 +11,7 @@
 // Add it as a Home Screen or Lock Screen widget to see what is left.
 // Your data stays in iCloud Drive → Scriptable → "Budget Tracker.json".
 
-const VERSION = "1.2.0"
+const VERSION = "1.2.1"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/budget-tracker.js"
@@ -56,6 +56,13 @@ async function loadData() {
   if (fm.fileExists(dataPath)) {
     if (fm.isFileStoredIniCloud && fm.isFileStoredIniCloud(dataPath) && !fm.isFileDownloaded(dataPath)) await fm.downloadFileFromiCloud(dataPath)
     try { d = JSON.parse(fm.readString(dataPath)) } catch (e) { d = null }
+    if (!d || typeof d !== "object") {
+      // Never start over on top of a file that exists but can't be read:
+      // that would overwrite every entry. Keep a copy and stop instead.
+      const backup = dataPath.replace(/\.json$/, " (backup).json")
+      try { if (!fm.fileExists(backup)) fm.copy(dataPath, backup) } catch (e) {}
+      throw new Error(`Could not read ${DATA_FILE}. Nothing was changed; a copy was kept as “${fm.fileName(backup, true)}”. Check the file in iCloud Drive → Scriptable, then run the script again.`)
+    }
   }
   if (!d) d = { currency: defaultCurrency(), monthlyBudget: 0, autoMonths: [], resets: [], tx: [], started: false }
   d.tx = d.tx || []; d.autoMonths = d.autoMonths || []; d.resets = d.resets || []
@@ -106,11 +113,11 @@ function parseAmount(s) {
     const dec = lastDot > lastComma ? "." : ","
     s = s.split(dec === "." ? "," : ".").join("").replace(dec, ".")
   } else if (lastComma >= 0) {
-    // "1,250" (thousands) vs "12,5" (decimal): three digits after the comma = thousands
-    s = /,\d{3}$/.test(s) && s.indexOf(",") === lastComma ? s.replace(",", "") : s.replace(",", ".")
+    // "1,250" / "1,250,000" (thousands) vs "12,5" (decimal)
+    s = /^-?\d{1,3}(,\d{3})+$/.test(s) ? s.split(",").join("") : s.replace(",", ".")
   } else if (lastDot >= 0 && /\.\d{3}$/.test(s) && s.indexOf(".") !== lastDot) {
     s = s.split(".").join("")
-  } else if (lastDot >= 0 && /^\d{1,3}\.\d{3}$/.test(s)) {
+  } else if (lastDot >= 0 && /^[1-9]\d{0,2}\.\d{3}$/.test(s)) {
     s = s.replace(".", "") // "1.250" written the Turkish way
   }
   const v = Math.round(parseFloat(s) * 100) / 100
@@ -390,10 +397,15 @@ async function startNewPeriod(d) {
     (d.resets.length ? "" : " From now on, periods run from one “New period” to the next (e.g. payday to payday) instead of calendar months."), actions)
   if (i < 0) return false
   d.resets = resetsOf(d).concat([today])
+  // On the 1st the automatic monthly budget is dated today and would move to
+  // the new period on top of the income asked for below: take it out first.
+  const autoToday = d.tx.filter((t) => t.auto && t.cat === "budget" && t.date === today)
+  d.tx = d.tx.filter((t) => !autoToday.includes(t))
   if (i === 1) d.tx.push({ id: newId(), type: "in", cat: "carry", amount: tot.left, note: "from " + periodLabel(cur), date: today })
   saveData(d)
   const v = await askAmount("New income", "Your salary or budget for the new period. Skip to add it later.", d.monthlyBudget || null, "", false)
   if (v) { d.tx.push({ id: newId(), type: "in", cat: "salary", amount: v.amount, note: v.note, date: today }); saveData(d) }
+  else if (autoToday.length) { d.tx = d.tx.concat(autoToday); saveData(d) } // skipped: keep the budget entry
   return true
 }
 
@@ -593,7 +605,16 @@ async function settings(d) {
   } else if (i === 2) {
     const rows = [["date", "type", "category", "amount", "currency", "note"]].concat(
       d.tx.slice().sort((a, b) => a.date.localeCompare(b.date)).map((t) => [t.date, t.type === "in" ? "income" : "expense", typeOf(t).name, t.amount, d.currency, t.note || ""]))
-    const csv = rows.map((r) => r.map((v) => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(",")).join("\n")
+    // Excel in Turkish (and most European) locales expects ";" and a decimal
+    // comma; the BOM makes it read ş, ğ, ı and emoji as UTF-8.
+    const commaDecimal = /^(tr|de|fr|es|it|nl|pt|ru|pl|cs|da|fi|el|sv|nb|hu|ro|sk|sl|hr|bg|uk)/.test(Device.locale() || "")
+    const sep = commaDecimal ? ";" : ","
+    const cell = (v) => {
+      let t = typeof v === "number" ? (commaDecimal ? String(v).replace(".", ",") : String(v)) : String(v)
+      if (typeof v !== "number" && /^[=+\-@]/.test(t)) t = "'" + t // not a formula
+      return new RegExp('["\\n\\r' + sep + ']').test(t) ? '"' + t.replace(/"/g, '""') + '"' : t
+    }
+    const csv = "\uFEFF" + rows.map((r) => r.map(cell).join(sep)).join("\r\n")
     try { await DocumentPicker.exportString(csv, "Budget " + dayKey(new Date()) + ".csv") } catch (e) {}
   } else if (i === 3) {
     if (await confirm("Delete all data?", `All ${d.tx.length} entries and your settings will be deleted. This cannot be undone.`, "Delete everything")) {
@@ -607,6 +628,10 @@ async function settings(d) {
     if (await confirm("Undo the last new period?", `The period that started on ${dayLabel(last)} is joined back to the one before. Your entries are kept; only the carried-over amount is removed, since it would count twice.`, "Undo")) {
       d.resets = resetsOf(d).filter((r) => r !== last)
       d.tx = d.tx.filter((t) => !(t.cat === "carry" && t.date === last))
+      // Back to calendar months: the income entered at the reset already
+      // covers this month, so don't add the monthly budget on top of it.
+      const month = monthKey(new Date())
+      if (!d.resets.length && !d.autoMonths.includes(month)) d.autoMonths.push(month)
       saveData(d)
     }
   }
@@ -632,7 +657,7 @@ async function askBudget(d, first) {
       d.monthlyBudget = v
       // Update this month's automatic entry, or add it.
       const cur = d.tx.find((t) => t.cat === "budget" && (t.auto || t.date === month + "-01") && t.date.startsWith(month))
-      if (cur) cur.amount = v
+      if (cur && !d.resets.length) cur.amount = v
       else if (!d.resets.length) { d.autoMonths = d.autoMonths.filter((m) => m !== month); addMonthlyBudget(d, month) }
     } else await info("Monthly budget", "Type an amount greater than zero.")
   }
@@ -705,6 +730,17 @@ function buildWidget(d, family) {
 
 // ===== UPDATE / MAIN =====
 
+// "1.10.0" > "1.9.0"; also rejects a cut-off download (no Script.complete() at the end)
+function isNewerVersion(remote, local, code) {
+  if (!/Script\.complete\(\)\s*\}\s*$/.test(code)) return false
+  const a = String(remote).split(".").map((n) => parseInt(n, 10) || 0)
+  const b = String(local).split(".").map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  }
+  return false
+}
+
 async function update() {
   const req = new Request(UPDATE_URL)
   const code = await req.loadString()
@@ -712,7 +748,7 @@ async function update() {
   if (status !== 200 || !code.includes("Budget Tracker")) throw new Error(`Could not download from GitHub (HTTP ${status}).`)
   const m = code.match(/const VERSION = "([^"]+)"/)
   const remote = m ? m[1] : "?"
-  if (remote === VERSION) return info("Up to date", `You are already on the latest version (${VERSION}).`)
+  if (!isNewerVersion(remote, VERSION, code)) return info("Up to date", `You are already on the latest version (${VERSION}).`)
   const path = module.filename
   const f = path.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local()
   f.writeString(path, code)

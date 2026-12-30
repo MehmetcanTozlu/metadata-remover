@@ -1,4 +1,4 @@
-# iPhone Privacy, Reading, Budget & Market Scripts
+# iPhone Privacy, Reading, Budget, Market & PDF Scripts
 
 A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) scripts for iPhone:
 
@@ -14,6 +14,7 @@ A set of [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) script
 | `photo-editor.html` | The photo editor as a web page for Safari (no Scriptable needed), via GitHub Pages: automatic face and private-text blurring, a check before sharing, the photo's metadata, crop, shapes, watermark, merge, screenshot stitching and batch processing. |
 | `budget-tracker.js` | Monthly budget: income and expenses by type, what is left in large type, a spending forecast and report, and a widget. |
 | `story-reader.js` | English short stories for your level (A1–C2), 5–10 minutes each. Tap a word for its meaning; mark stories as read. |
+| `doculens.js` | Opens a PDF to preview it, see its name and size, save a copy, export it to Files or share it. |
 
 Everything runs on the device. The photo tools never upload anything; the widgets, the news reader and the short-link expander only fetch public data.
 
@@ -23,71 +24,72 @@ Everything runs on the device. The photo tools never upload anything; the widget
 2. In Scriptable, tap **+** to create a new script, paste the code below and run it once. It installs all scripts:
 
    ```js
-// Script Installer
-// GitHub'daki betikleri Scriptable'a indirir / günceller
+   // Script Installer
+   // Downloads / updates all scripts from GitHub
 
-const base = "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/"
+   const base = "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/"
 
-const scripts = [
-  ["metadata-remover.js", "Metadata Remover"],
-  ["metadata-viewer.js", "Metadata Viewer"],
-  ["screenshot-cleaner.js", "Screenshot Cleaner"],
-  ["link-cleaner.js", "Link Cleaner"],
-  ["market-widget.js", "Market Widget"],
-  ["news-reader.js", "News Reader"],
-  ["photo-editor.js", "Photo Editor"],
-  ["story-reader.js", "Story Reader"],
-  ["budget-tracker.js", "Budget Tracker"],
-  ["doculens.js", "DocuLens"],
-]
+   const scripts = [
+     ["metadata-remover.js", "Metadata Remover"],
+     ["metadata-viewer.js", "Metadata Viewer"],
+     ["screenshot-cleaner.js", "Screenshot Cleaner"],
+     ["link-cleaner.js", "Link Cleaner"],
+     ["market-widget.js", "Market Widget"],
+     ["news-reader.js", "News Reader"],
+     ["photo-editor.js", "Photo Editor"],
+     ["story-reader.js", "Story Reader"],
+     ["budget-tracker.js", "Budget Tracker"],
+     ["doculens.js", "DocuLens"],
+   ]
 
-// iCloud kapalıysa yerel klasöre yaz
-let fm
-try {
-  fm = FileManager.iCloud()
-  fm.documentsDirectory()
-} catch (e) {
-  fm = FileManager.local()
-}
+   // Fall back to local storage when iCloud is off
+   let fm
+   try {
+     fm = FileManager.iCloud()
+     fm.documentsDirectory()
+   } catch (e) {
+     fm = FileManager.local()
+   }
 
-const dir = fm.documentsDirectory()
-const installed = []
-const failed = []
+   const dir = fm.documentsDirectory()
+   const installed = []
+   const failed = []
 
-for (const [file, name] of scripts) {
-  try {
-    const req = new Request(base + file)
-    req.timeoutInterval = 20
-    const code = await req.loadString()
-    const status = req.response ? req.response.statusCode : 0
+   for (const [file, name] of scripts) {
+     try {
+       const req = new Request(base + file)
+       req.timeoutInterval = 20
+       const code = await req.loadString()
+       const status = req.response ? req.response.statusCode : 0
 
-    // 404 vb. durumda hata sayfasını betiğin üzerine yazma
-    if (status !== 200 || !code || !code.trim()) {
-      throw new Error("HTTP " + status)
-    }
+       // Don't write an error page (404 etc.) over a script
+       if (status !== 200 || !code || !code.trim()) {
+         throw new Error("HTTP " + status)
+       }
 
-    fm.writeString(fm.joinPath(dir, name + ".js"), code)
-    installed.push(name)
-  } catch (error) {
-    failed.push(name + " (" + ((error && error.message) || error) + ")")
-  }
-}
+       fm.writeString(fm.joinPath(dir, name + ".js"), code)
+       installed.push(name)
+     } catch (error) {
+       failed.push(name + " (" + ((error && error.message) || error) + ")")
+     }
+   }
 
-const alert = new Alert()
-alert.title = failed.length ? "Installed with errors" : "All scripts installed"
-alert.message =
-  "Installed (" + installed.length + "):\n" + (installed.join("\n") || "-") +
-  (failed.length ? "\n\nFailed (" + failed.length + "):\n" + failed.join("\n") : "")
-alert.addAction("OK")
-await alert.present()
+   const alert = new Alert()
+   alert.title = failed.length ? "Installed with errors" : "All scripts installed"
+   alert.message =
+     "Installed (" + installed.length + "):\n" + (installed.join("\n") || "-") +
+     (failed.length ? "\n\nFailed (" + failed.length + "):\n" + failed.join("\n") : "")
+   alert.addAction("OK")
+   await alert.present()
 
-Script.complete()
+   Script.complete()
    ```
 
    The scripts appear in the list. You can delete the installer script afterwards.
 3. Share sheet settings: open each script, tap the **⚙︎ / ⓘ** (Script Settings) icon at the bottom and under **Share Sheet Inputs** enable:
    - Metadata Remover, Metadata Viewer, Screenshot Cleaner, Photo Editor: **Images** and **File URLs**
    - Link Cleaner: **URLs** and **Text**
+   - DocuLens: **File URLs**
 4. Allow Scriptable to access Photos (and Location, for the widget's fuel prices) when asked.
 
 > If "Run Script" doesn't show up in the share sheet, add it via **More / Edit Actions** at the end of the action row.
@@ -293,13 +295,25 @@ To rebuild the library (e.g. after adding books to `BOOKS` in the build script):
 
 **Widget:** add a Scriptable widget with *Script: Story Reader* (steps under [Adding the widget](#adding-the-widget)). It shows your level, how many stories you have read and **today's story** (title, author, minutes; medium and large sizes also show the opening lines). Tapping it opens that story. Today's story stays the same all day until you mark it as read; *Read today's story* in the app opens the same one. Lock Screen widgets work too. Run the app once while online before adding the widget, so the stories are on the phone.
 
+## DocuLens
+
+Run **DocuLens** in Scriptable → *Choose PDF*, or share a PDF from Files, Mail or Safari → **Run Script** → **DocuLens**. Then:
+
+- **Preview PDF**: opens the document full screen.
+- **Document Information**: file name, format and size.
+- **Save a Copy**: saves `Copy_<name>.pdf` to iCloud Drive → Scriptable (or On My iPhone → Scriptable when iCloud is off). An existing copy is never overwritten; a number is added instead.
+- **Export to Files**: pick any folder in the Files app.
+- **Share PDF**: opens the share sheet. If an app receives only the file path as text, use *Export to Files* instead.
+
+The PDF is not changed and nothing is uploaded. Text recognition (OCR) is not included.
+
 ## Market Widget
 
 Shows:
 
 - **Exchange rates:** USD, EUR, GBP in TRY
 - **Precious metals:** gold (gram in TRY and ounce in USD), silver (gram), platinum and palladium (ounce)
-- **Fuel:** petrol 95 and diesel for your district (Opet price list)
+- **Fuel:** petrol 95, diesel and LPG for your district (Opet price list)
 
 Green/red arrows show the change since the previous close. Rates and metals come from Yahoo Finance (a few minutes delayed); gram prices are calculated from the ounce price and the USD/TRY rate. Gold, silver and exchange rates are the same everywhere in Turkey; fuel prices differ by province and district.
 
@@ -309,7 +323,7 @@ Green/red arrows show the change since the previous close. Rates and metals come
 2. Tap **Edit** (top left) → **Add Widget**.
 3. Search for **Scriptable**, pick a size (small, medium or large) and tap **Add Widget**.
 4. While the icons are still jiggling, tap the new widget (or long-press it → **Edit Widget**):
-   - **Script:** Market Widget (or Story Reader / Photo Editor / Budget Tracker)
+   - **Script:** Market Widget (or News Reader / Story Reader / Photo Editor / Budget Tracker)
    - **When Interacting:** Run Script
    - **Parameter:** optional, see below
 5. Tap outside the widget, then **Done**.
@@ -334,7 +348,7 @@ iOS decides how often widgets refresh, usually every 15–30 minutes. Tap the wi
 
 ## Updating
 
-When you push a new version of a script to GitHub, bump its `VERSION` value. On the phone, run the script and tap **Check for updates** to download the new version. (Market Widget: run it from the Scriptable list, not from the widget.)
+Running the installer again downloads the latest version of every script (your saved data, such as `Budget Tracker.json`, is kept). To update one script: when you push a new version of a script to GitHub, bump its `VERSION` value. On the phone, run the script and tap **Check for updates** to download the new version. (Market Widget: run it from the Scriptable list, not from the widget.)
 
 ## Known limitations
 

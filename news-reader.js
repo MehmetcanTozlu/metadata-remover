@@ -10,7 +10,7 @@
 // Run it in Scriptable to read or manage categories, or add it as a widget:
 //   widget parameter = a category name (e.g. "ai"), or empty for all categories.
 
-const VERSION = "1.0.0"
+const VERSION = "1.0.1"
 
 const UPDATE_URL =
   "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/news-reader.js"
@@ -222,10 +222,11 @@ function mergeArticles(lists, now, perSource = PER_SOURCE_LIMIT) {
     const sorted = list.slice().sort((a, b) => (b.date || 0) - (a.date || 0))
     for (const a of sorted) {
       if (!a.date || a.date < minDate || a.date > now + 3600 * 1000) continue
-      const key = a.link.replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase()
-      const tkey = a.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60)
-      if (seen.has(key) || seen.has(tkey)) continue
-      seen.add(key); seen.add(tkey)
+      const key = "u:" + a.link.replace(/^https?:\/\/(www\.)?/, "").replace(/#.*$/, "").replace(/[?&](utm_[^&]*|ref|fbclid|gclid)=[^&]*/gi, "").replace(/\?$/, "").replace(/\/$/, "").toLowerCase()
+      // \p{L} keeps non-Latin titles (Cyrillic, Greek, Arabic, CJK) from all matching ""
+      const tkey = "t:" + a.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").slice(0, 60)
+      if (seen.has(key) || (tkey !== "t:" && seen.has(tkey))) continue
+      seen.add(key); if (tkey !== "t:") seen.add(tkey)
       all.push(a)
       if (++n >= perSource) break
     }
@@ -277,7 +278,16 @@ async function loadSettings() {
     if (store.isFileStoredIniCloud && store.isFileStoredIniCloud(settingsPath) && !store.isFileDownloaded(settingsPath)) {
       await store.downloadFileFromiCloud(settingsPath)
     }
-    try { return JSON.parse(store.readString(settingsPath)) } catch (e) {}
+    try {
+      const saved = JSON.parse(store.readString(settingsPath))
+      if (saved && Array.isArray(saved.categories)) return saved
+    } catch (e) {}
+    // Unreadable settings: keep a copy so the user's categories are not lost
+    const backup = settingsPath.replace(/\.json$/, " (backup).json")
+    try {
+      if (store.fileExists(backup)) store.remove(backup)
+      store.copy(settingsPath, backup)
+    } catch (e) {}
   }
   const s = defaultSettings()
   saveSettings(s)
@@ -307,7 +317,12 @@ async function fetchSource(src, now) {
     const req = new Request(src.type === "hn" ? hnURL(src, now) : src.url)
     req.headers = { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" }
     req.timeoutInterval = 15
-    const items = src.type === "hn" ? parseHN(await req.loadJSON(), src.name) : parseFeed(await req.loadString(), src.name)
+    const body = src.type === "hn" ? await req.loadJSON() : await req.loadString()
+    const status = req.response && req.response.statusCode
+    // HTTP errors and block pages don't throw: keep the last good copy instead
+    if (status !== 200) throw new Error("HTTP " + status)
+    const items = src.type === "hn" ? parseHN(body, src.name) : parseFeed(body, src.name)
+    if (!items.length && cache.fileExists(p)) throw new Error("empty feed")
     cache.writeString(p, JSON.stringify(items))
     return items
   } catch (e) {
@@ -533,6 +548,17 @@ async function manage(settings) {
   }
 }
 
+// "1.10.0" > "1.9.0"; also rejects a cut-off download (no Script.complete() at the end)
+function isNewerVersion(remote, local, code) {
+  if (!/Script\.complete\(\)\s*\}\s*$/.test(code)) return false
+  const a = String(remote).split(".").map((n) => parseInt(n, 10) || 0)
+  const b = String(local).split(".").map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  }
+  return false
+}
+
 async function update() {
   const req = new Request(UPDATE_URL)
   const code = await req.loadString()
@@ -540,7 +566,7 @@ async function update() {
   if (status !== 200 || !code.includes("News Reader")) throw new Error(`Could not download from GitHub (HTTP ${status}).`)
   const m = code.match(/const VERSION = "([^"]+)"/)
   const remote = m ? m[1] : "?"
-  if (remote === VERSION) return info("Up to date", `You are already on the latest version (${VERSION}).`)
+  if (!isNewerVersion(remote, VERSION, code)) return info("Up to date", `You are already on the latest version (${VERSION}).`)
   const path = module.filename
   const f = path.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local()
   f.writeString(path, code)

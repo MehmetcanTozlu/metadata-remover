@@ -18,7 +18,7 @@ function ckSet(id, status, html) {
   r.className = 'ckrow ' + status;
 }
 function runCheck(f) {
-  CK = { faces: [], text: [], meta: null, pending: 3 };
+  CK = { faces: [], text: [], meta: null, pending: 3, failed: [] };
   $('ckList').innerHTML = ckRow('meta', '📍', 'Location & metadata') + ckRow('faces', '☺', 'Faces') + ckRow('text', 'Aa', 'Private text');
   $('ckVerdict').className = 'verdict'; $('ckVerdict').textContent = 'Checking…';
   $('ckClean').disabled = $('ckEdit').disabled = true;
@@ -30,7 +30,7 @@ function runCheck(f) {
 
   (metaPromise || readMeta(f)).then(function (m) {
     CK.meta = m;
-    if (!m) { ckSet('meta', 'err', 'Could not read the file'); return; }
+    if (!m) { CK.failed.push('metadata'); ckSet('meta', 'err', 'Could not read the file'); return; }
     var s = m.summary, ll = metaLatLon(m), items = [];
     if (ll) items.push('<b>Location: ' + ll[0].toFixed(5) + ', ' + ll[1].toFixed(5) + '</b>');
     if (s.date) items.push('Date: ' + esc(s.date));
@@ -45,13 +45,13 @@ function runCheck(f) {
   detectFaces(base).then(function (list) {
     CK.faces = list;
     ckSet('faces', list.length ? 'warn' : 'ok', list.length ? list.length + ' face' + (list.length > 1 ? 's' : '') + ' found' : 'No faces found');
-  }).catch(function (e) { ckSet('faces', 'err', esc(e.message || 'Could not check')); }).then(done);
+  }).catch(function (e) { CK.failed.push('faces'); ckSet('faces', 'err', esc(e.message || 'Could not check')); }).then(done);
 
   detectText().then(function (list) {
     CK.text = list;
     ckSet('text', list.length ? 'warn' : 'ok', list.length ? list.map(function (t) { return esc(t.type) + ': ' + esc(maskText(t.text)); }).join('<br>')
       : 'No phone numbers, emails, IBANs, card or ID numbers or plates found');
-  }).catch(function (e) { ckSet('text', 'err', esc(e.message || 'Could not check')); }).then(done);
+  }).catch(function (e) { CK.failed.push('text'); ckSet('text', 'err', esc(e.message || 'Could not check')); }).then(done);
 }
 function done() {
   if (!CK || --CK.pending > 0) return;
@@ -61,7 +61,9 @@ function done() {
   if (CK.faces.length) issues.push(CK.faces.length + ' face' + (CK.faces.length > 1 ? 's' : ''));
   if (CK.text.length) issues.push(CK.text.length + ' private text item' + (CK.text.length > 1 ? 's' : ''));
   var v = $('ckVerdict');
-  if (issues.length) { v.className = 'verdict warn'; v.textContent = '⚠ Found: ' + issues.join(', '); }
+  if (issues.length) { v.className = 'verdict warn'; v.textContent = '⚠ Found: ' + issues.join(', ') + (CK.failed.length ? ' · not checked: ' + CK.failed.join(', ') : ''); }
+  // A check that failed (offline, no WebAssembly…) must never read as "clean"
+  else if (CK.failed.length) { v.className = 'verdict warn'; v.textContent = '⚠ Could not check: ' + CK.failed.join(', ') + ' · look at the photo yourself'; }
   else { v.className = 'verdict ok'; v.textContent = '✓ Looks clean'; }
   $('ckClean').textContent = issues.length ? 'Clean all & save' : 'Save a clean copy';
   $('ckClean').disabled = $('ckEdit').disabled = false;
