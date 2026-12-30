@@ -62,12 +62,21 @@
   .sw.lbl { font-size: 13px; font-weight: 700; border-color: var(--line); }
   .sw.lbl.on { border-color: var(--text); }
   #stage canvas.page { display: block; }
-  .item { position: absolute; border: 1.5px dashed var(--accent); touch-action: none; }
+  .item { position: absolute; border: 1px dashed var(--accent); touch-action: none; }
+  /* a bigger invisible area around small boxes, so they can still be grabbed */
+  .item::before { content: ""; position: absolute; inset: -10px; }
   .item canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
-  .item .del, .item .size { position: absolute; width: 28px; height: 28px; border-radius: 14px; background: var(--accent);
-    color: #fff; font-size: 16px; line-height: 28px; text-align: center; touch-action: none; }
-  .item .del { top: -14px; right: -14px; background: var(--danger); }
-  .item .size { bottom: -14px; right: -14px; }
+  .item .del, .item .size { position: absolute; width: 26px; height: 26px; border-radius: 13px; background: var(--accent);
+    color: #fff; font-size: 15px; line-height: 26px; text-align: center; touch-action: none; z-index: 2; }
+  .item .del { top: -28px; right: -13px; background: var(--danger); }
+  .item .size { bottom: -13px; right: -13px; }
+  .item .edge { position: absolute; width: 16px; height: 16px; border-radius: 8px; background: #fff; border: 2px solid var(--accent); touch-action: none; z-index: 1; }
+  .item .e-l { left: -9px; top: calc(50% - 8px); }
+  .item .e-r { right: -9px; top: calc(50% - 8px); }
+  .item .e-t { top: -9px; left: calc(50% - 8px); }
+  .item .e-b { bottom: -9px; left: calc(50% - 8px); }
+  .num { width: 64px; font: inherit; padding: 8px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); text-align: center; }
+  .unit { font-size: 13px; color: var(--muted); }
   .hint { text-align: center; color: var(--muted); font-size: 14px; padding: 4px 16px 16px; }
 
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
@@ -151,12 +160,26 @@
   <h3 id="textTitle">Box</h3>
   <textarea id="textIn" rows="2" placeholder="The correct text (leave empty to only cover)"></textarea>
   <div class="row nowrap" style="margin-top:10px">
-    <select id="fontSel"></select>
+    <select id="fontSel" style="max-width:none"></select>
     <button id="boldBtn" class="tog"><b>B</b></button>
-    <span style="flex:0 1 4px"></span>
+    <button id="italicBtn" class="tog"><i style="font-family:Georgia,serif">I</i></button>
+  </div>
+  <div class="row nowrap" style="margin-top:8px">
+    <span class="unit">Text</span>
+    <input id="sizeIn" class="num" type="text" inputmode="decimal" autocomplete="off">
+    <span class="unit">pt</span>
+    <span style="flex:1"></span>
     <button id="sizeDown" class="tog">A−</button>
-    <span id="sizeVal" style="min-width:40px;text-align:center;font-size:14px">12 pt</span>
     <button id="sizeUp" class="tog">A+</button>
+  </div>
+  <div class="row nowrap" style="margin-top:8px">
+    <span class="unit">Box</span>
+    <input id="boxW" class="num" type="text" inputmode="decimal" autocomplete="off" aria-label="Box width">
+    <span class="unit">×</span>
+    <input id="boxH" class="num" type="text" inputmode="decimal" autocomplete="off" aria-label="Box height">
+    <span class="unit">pt</span>
+    <span style="flex:1"></span>
+    <button id="fitBtn" class="tog">Fit</button>
   </div>
   <label>Text color</label>
   <div class="row" id="textColors"></div>
@@ -205,7 +228,7 @@
 // DocuLens PDF editor. Runs in Safari (GitHub Pages) and inside the DocuLens
 // Scriptable script, which sends the PDF in with addChunk/startWithChunks and
 // takes the result back with waitForSave/getChunk.
-var VERSION = "0.4.0";
+var VERSION = "0.5.0";
 var PDFLIB_URL = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
 var PDFJS_ROOT = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
 var PDFJS_BUILD = PDFJS_ROOT + "legacy/build/";
@@ -478,16 +501,87 @@ async function applyWatermark() {
 var ED = null;   // { index, page, vp1, zoom, k, canvas, px, items }
 var EDIT = null; // the box whose settings sheet is open
 var PXPT = 5;    // canvas pixels per point: sharp in print
-var FONTS = [
-  ["Helvetica", "Helvetica, Arial, sans-serif"],
-  ["Arial", "Arial, Helvetica, sans-serif"],
-  ["Times New Roman", "'Times New Roman', Times, serif"],
-  ["Georgia", "Georgia, 'Times New Roman', serif"],
-  ["Courier New", "'Courier New', Courier, monospace"],
-  ["Verdana", "Verdana, Geneva, sans-serif"],
-  ["Avenir Next", "'Avenir Next', Avenir, Helvetica, sans-serif"],
+// Fonts: those built into the iPhone (only the ones this device has are
+// listed) and free web fonts with Turkish letters, downloaded from jsDelivr
+// (Fontsource) the first time they are used.
+var SYSTEM_FONTS = [
+  ["Helvetica", "sans"], ["Helvetica Neue", "sans"], ["Arial", "sans"], ["Arial Rounded MT Bold", "sans"],
+  ["Avenir Next", "sans"], ["Futura", "sans"], ["Gill Sans", "sans"], ["Optima", "sans"], ["Trebuchet MS", "sans"],
+  ["Verdana", "sans"], ["Times New Roman", "serif"], ["Georgia", "serif"], ["Palatino", "serif"], ["Baskerville", "serif"],
+  ["Didot", "serif"], ["Bodoni 72", "serif"], ["Hoefler Text", "serif"], ["Charter", "serif"], ["Iowan Old Style", "serif"],
+  ["Courier New", "mono"], ["Menlo", "mono"], ["American Typewriter", "mono"], ["Copperplate", "display"],
+  ["Rockwell", "display"], ["Chalkboard SE", "hand"], ["Marker Felt", "hand"], ["Noteworthy", "hand"], ["Snell Roundhand", "hand"],
 ];
-var BOX = { font: 0, size: 12, bold: false, color: "#000000" }; // last used
+// [family, Fontsource package, has bold, has italic, group]
+var WEB_FONTS = [
+  ["Roboto", "roboto", 1, 1, "sans"], ["Open Sans", "open-sans", 1, 1, "sans"], ["Lato", "lato", 1, 1, "sans"],
+  ["Montserrat", "montserrat", 1, 1, "sans"], ["Poppins", "poppins", 1, 1, "sans"], ["Inter", "inter", 1, 1, "sans"],
+  ["Nunito", "nunito", 1, 1, "sans"], ["Raleway", "raleway", 1, 1, "sans"], ["Source Sans 3", "source-sans-3", 1, 1, "sans"],
+  ["Work Sans", "work-sans", 1, 1, "sans"], ["Fira Sans", "fira-sans", 1, 1, "sans"], ["Ubuntu", "ubuntu", 1, 1, "sans"],
+  ["Rubik", "rubik", 1, 1, "sans"], ["Barlow", "barlow", 1, 1, "sans"], ["Quicksand", "quicksand", 1, 0, "sans"],
+  ["Oswald", "oswald", 1, 0, "sans"],
+  ["Merriweather", "merriweather", 1, 1, "serif"], ["Lora", "lora", 1, 1, "serif"], ["PT Serif", "pt-serif", 1, 1, "serif"],
+  ["EB Garamond", "eb-garamond", 1, 1, "serif"], ["Libre Baskerville", "libre-baskerville", 1, 1, "serif"],
+  ["Playfair Display", "playfair-display", 1, 1, "serif"], ["Roboto Slab", "roboto-slab", 1, 0, "serif"],
+  ["Roboto Mono", "roboto-mono", 1, 1, "mono"], ["JetBrains Mono", "jetbrains-mono", 1, 1, "mono"],
+  ["IBM Plex Mono", "ibm-plex-mono", 1, 1, "mono"], ["Source Code Pro", "source-code-pro", 1, 1, "mono"],
+  ["Courier Prime", "courier-prime", 1, 1, "mono"], ["Space Mono", "space-mono", 1, 1, "mono"],
+  ["Orbitron (no ş ğ ı)", "orbitron", 1, 0, "mono"], ["Share Tech Mono (no ş ğ ı)", "share-tech-mono", 0, 0, "mono"],
+  ["Bebas Neue", "bebas-neue", 0, 0, "display"], ["Anton", "anton", 0, 0, "display"], ["Archivo Black", "archivo-black", 0, 0, "display"],
+  ["Comfortaa", "comfortaa", 1, 0, "display"],
+  ["Caveat", "caveat", 1, 0, "hand"], ["Dancing Script", "dancing-script", 1, 0, "hand"], ["Kalam", "kalam", 1, 0, "hand"],
+  ["Patrick Hand", "patrick-hand", 0, 0, "hand"], ["Pacifico", "pacifico", 0, 0, "hand"], ["Great Vibes", "great-vibes", 0, 0, "hand"],
+];
+var GROUPS = [["sans", "Sans serif"], ["serif", "Serif"], ["mono", "Monospace & numbers"], ["display", "Display"], ["hand", "Handwriting"]];
+var FALLBACK = { sans: "sans-serif", serif: "serif", mono: "monospace", display: "sans-serif", hand: "cursive" };
+var FONTS = {}; // name → { name, css, pkg, bold, italic, group, web }
+
+function hasLocalFont(name) {
+  var g = document.createElement("canvas").getContext("2d"), t = "mmmmmmmmmmlliI0123456789WwQq@";
+  return ["monospace", "serif"].some(function (fb) {
+    g.font = "72px " + fb; var a = g.measureText(t).width;
+    g.font = "72px '" + name + "', " + fb; return g.measureText(t).width !== a;
+  });
+}
+function buildFonts() {
+  var html = "";
+  GROUPS.forEach(function (gr) {
+    var opts = "";
+    SYSTEM_FONTS.forEach(function (f) {
+      if (f[1] !== gr[0] || !hasLocalFont(f[0])) return;
+      FONTS[f[0]] = { name: f[0], css: "'" + f[0] + "', " + FALLBACK[f[1]], bold: true, italic: true, group: f[1] };
+      opts += '<option value="' + f[0] + '">' + f[0] + "</option>";
+    });
+    WEB_FONTS.forEach(function (f) {
+      if (f[4] !== gr[0]) return;
+      var fam = f[0].replace(/ \(.*\)$/, "");
+      FONTS[f[0]] = { name: f[0], css: "'" + fam + "', " + FALLBACK[f[4]], pkg: f[1], bold: !!f[2], italic: !!f[3], group: f[4], web: true };
+      opts += '<option value="' + f[0] + '">' + f[0] + " ↓</option>";
+    });
+    if (opts) html += '<optgroup label="' + gr[1] + '">' + opts + "</optgroup>";
+  });
+  $("fontSel").innerHTML = html;
+  if (!FONTS[BOX.font]) BOX.font = Object.keys(FONTS)[0];
+}
+var fontFiles = {};
+// Loads a web font's file for this weight and style; built-in fonts are ready.
+function ensureFont(p) {
+  var f = FONTS[p.font];
+  if (!f || !f.web) return Promise.resolve(true);
+  var file = (p.bold && f.bold ? "700" : "400") + (p.italic && f.italic ? "-italic" : "") + ".css";
+  var url = "https://cdn.jsdelivr.net/npm/@fontsource/" + f.pkg + "@5/" + file;
+  if (!fontFiles[url]) fontFiles[url] = new Promise(function (ok) {
+    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = url;
+    l.onload = function () { ok(true); }; l.onerror = function () { delete fontFiles[url]; ok(false); };
+    document.head.appendChild(l);
+  }).then(function (ok) {
+    if (!ok) return false;
+    return document.fonts.load(fontCss(p, 20), "AaŞşĞğİıÖöÜüÇç0123456789").then(function () { return true; }, function () { return false; });
+  });
+  return fontFiles[url];
+}
+var BOX = { font: "Helvetica", size: 12, bold: false, italic: false, color: "#000000" }; // last used
+var MIN_PT = 0.1; // smallest box side, in points
 
 async function openEditor() {
   busy("Opening page…");
@@ -550,34 +644,46 @@ function makeItem(kind, canvas, x, y, w, h) {
   var it = { kind: kind, canvas: canvas, x: x, y: y, w: w, h: h };
   var el = document.createElement("div"); el.className = "item";
   el.appendChild(canvas);
-  var del = document.createElement("div"); del.className = "del"; del.textContent = "✕";
-  var size = document.createElement("div"); size.className = "size"; size.textContent = "⤡";
-  el.appendChild(del); el.appendChild(size);
   $("stage").appendChild(el);
   it.el = el;
   ED.items.push(it);
 
+  drag(el, function (dx, dy, st) {
+    it.x = clamp(st.x + dx / ED.k, -it.w, ED.vp1.width);
+    it.y = clamp(st.y + dy / ED.k, -it.h, ED.vp1.height);
+    place(it);
+  }, function () { return { x: it.x, y: it.y }; }, function () { if (it.kind === "box" && !EDIT) editBox(it, false); });
+
+  // Handles on every side and on the corner; a box can be any size, even 0.1 pt.
+  [["l", -1, 0], ["r", 1, 0], ["t", 0, -1], ["b", 0, 1], ["size", 1, 1]].forEach(function (h) {
+    var hd = document.createElement("div");
+    hd.className = h[0] === "size" ? "size" : "edge e-" + h[0];
+    if (h[0] === "size") hd.textContent = "⤡";
+    el.appendChild(hd);
+    drag(hd, function (dx, dy, st) {
+      var mx = dx / ED.k, my = dy / ED.k, keep = it.kind === "sig" && h[0] === "size";
+      var w = st.w, hh = st.h, x = st.x, y = st.y;
+      if (keep) {
+        // The corner of a signature keeps its shape.
+        w = Math.max(MIN_PT, st.w + Math.max(mx, my * st.w / st.h)); hh = w * st.h / st.w;
+      } else {
+        if (h[1] > 0) w = Math.max(MIN_PT, st.w + mx);
+        if (h[1] < 0) { w = Math.max(MIN_PT, st.w - mx); x = st.x + st.w - w; }
+        if (h[2] > 0) hh = Math.max(MIN_PT, st.h + my);
+        if (h[2] < 0) { hh = Math.max(MIN_PT, st.h - my); y = st.y + st.h - hh; if (it.base != null) it.base = st.base + (st.y - y); }
+      }
+      it.x = x; it.y = y; it.w = w; it.h = hh;
+      if (it.kind === "box") { it.manual = true; renderItem(it); if (EDIT && EDIT.it === it) showBoxSize(); }
+      else place(it);
+    }, function () { return { x: it.x, y: it.y, w: it.w, h: it.h, base: it.base }; });
+  });
+  var del = document.createElement("div"); del.className = "del"; del.textContent = "✕";
+  el.appendChild(del);
   del.addEventListener("pointerdown", function (e) {
     e.stopPropagation(); e.preventDefault();
     if (EDIT && EDIT.it === it) closeBox(false);
     removeItem(it);
   });
-  drag(el, function (dx, dy, st) {
-    it.x = clamp(st.x + dx / ED.k, -it.w / 2, ED.vp1.width - it.w / 2);
-    it.y = clamp(st.y + dy / ED.k, -it.h / 2, ED.vp1.height - it.h / 2);
-    place(it);
-  }, function () { return { x: it.x, y: it.y }; }, function () { if (it.kind === "box" && !EDIT) editBox(it, false); });
-  drag(size, function (dx, dy, st) {
-    if (it.kind === "box") {
-      // A box keeps its text size; the text wraps to the new width.
-      it.w = Math.max(12, st.w + dx / ED.k); it.h = Math.max(8, st.h + dy / ED.k);
-      renderItem(it);
-    } else {
-      var nw = clamp(st.w + Math.max(dx, dy * st.w / st.h) / ED.k, 12, ED.vp1.width * 1.5);
-      it.w = nw; it.h = nw * st.h / st.w;
-      place(it);
-    }
-  }, function () { return { w: it.w, h: it.h }; });
   return it;
 }
 function removeItem(it) {
@@ -613,7 +719,10 @@ function drag(el, move, startState, onTap) {
 function boxPad(p) { return Math.max(1, p.size * 0.08); }
 var SIZES = [6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48, 60, 72];
 function snapSize(v) { return SIZES.reduce(function (a, b) { return Math.abs(b - v) < Math.abs(a - v) ? b : a; }); }
-function fontCss(p, s) { return (p.bold ? "700 " : "400 ") + (p.size * s) + "px " + FONTS[p.font][1]; }
+function fontCss(p, s) {
+  var f = FONTS[p.font] || FONTS[Object.keys(FONTS)[0]];
+  return (p.italic ? "italic " : "") + (p.bold ? "700 " : "400 ") + (p.size * s) + "px " + f.css;
+}
 function wrapLines(g, text, maxW) {
   var out = [];
   text.split("\n").forEach(function (para) {
@@ -637,16 +746,18 @@ function renderItem(it) {
     lines = p.text ? p.text.split("\n") : [];
     var widestLine = 0;
     lines.forEach(function (l) { widestLine = Math.max(widestLine, g.measureText(l).width / PXPT); });
-    if (widestLine + 2 * pad > it.w) it.w = Math.min(widestLine + 2 * pad, ED.vp1.width - Math.max(0, it.x));
+    if (!it.manual && widestLine + 2 * pad > it.w) it.w = widestLine + 2 * pad;
   } else {
-    // Grow the box when a word doesn't fit; never shrink what the user set.
+    // Grow the box when a word doesn't fit, unless the user sized it by hand.
     var widest = 0;
     p.text.split(/\s+/).forEach(function (w) { if (w) widest = Math.max(widest, g.measureText(w).width / PXPT); });
-    if (widest + 2 * pad > it.w) it.w = Math.min(widest + 2 * pad, ED.vp1.width);
+    if (!it.manual && widest + 2 * pad > it.w) it.w = widest + 2 * pad;
     lines = p.text ? wrapLines(g, p.text, (it.w - 2 * pad) * PXPT) : [];
   }
   var onBase = it.base != null && lines.length <= 1;
-  if (onBase) {
+  if (it.manual) {
+    // Sized by hand: keep exactly that size; text that doesn't fit is cut off.
+  } else if (onBase) {
     // Room for tall letters above the baseline and descenders below it.
     var up = p.size * 0.8 + pad - it.base;
     if (up > 0) { it.y -= up; it.h += up; it.base += up; }
@@ -742,7 +853,7 @@ function sampleBg(it) {
   return "#" + hx(best[1]) + hx(best[2]) + hx(best[3]);
 }
 function newBox(ux, uy, bg, onWord) {
-  var p = { text: "", font: BOX.font, size: BOX.size, bold: BOX.bold, color: BOX.color, bg: bg };
+  var p = { text: "", font: BOX.font, size: BOX.size, bold: BOX.bold, italic: BOX.italic, color: BOX.color, bg: bg };
   var w = Math.min(ED.vp1.width * 0.45, 200), h = p.size * 1.2 + 2 * boxPad(p);
   var it = makeItem("box", document.createElement("canvas"),
     clamp(ux - w / 2, 0, ED.vp1.width - w), clamp(uy - h / 2, 0, ED.vp1.height - h), w, h);
@@ -771,13 +882,15 @@ function visibleCenter() {
 
 function editBox(it, isNew) {
   if (EDIT) closeBox(true);
-  EDIT = { it: it, isNew: isNew, saved: { p: JSON.parse(JSON.stringify(it.p)), x: it.x, y: it.y, w: it.w, h: it.h, base: it.base } };
+  EDIT = { it: it, isNew: isNew, saved: { p: JSON.parse(JSON.stringify(it.p)), x: it.x, y: it.y, w: it.w, h: it.h, base: it.base, manual: it.manual } };
   var p = it.p;
   $("textTitle").textContent = p.bg === "none" ? "Text" : "Box";
   $("textIn").value = p.text;
-  $("fontSel").value = String(p.font);
+  $("fontSel").value = p.font;
   $("boldBtn").classList.toggle("on", p.bold);
-  $("sizeVal").textContent = p.size + " pt";
+  $("italicBtn").classList.toggle("on", !!p.italic);
+  $("sizeIn").value = num(p.size);
+  showBoxSize();
   swatches("textColors", function (c) { p.color = c; boxChanged(); }, p.color);
   boxSwatches();
   $("textDel").hidden = isNew;
@@ -806,11 +919,26 @@ function boxSwatches() {
     row.appendChild(b);
   });
 }
+function num(v) { return String(Math.round(v * 10) / 10); }
+function readNum(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return isFinite(v) ? v : NaN; }
+function showBoxSize() {
+  if (!EDIT) return;
+  if (document.activeElement !== $("boxW")) $("boxW").value = num(EDIT.it.w);
+  if (document.activeElement !== $("boxH")) $("boxH").value = num(EDIT.it.h);
+}
 function boxChanged() {
+  if (!EDIT) return;
   var it = EDIT.it, p = it.p;
   p.text = $("textIn").value;
-  BOX = { font: p.font, size: p.size, bold: p.bold, color: p.color };
+  BOX = { font: p.font, size: p.size, bold: p.bold, italic: !!p.italic, color: p.color };
   renderItem(it);
+  showBoxSize();
+  var f = FONTS[p.font];
+  if (f && f.web) ensureFont(p).then(function (ok) {
+    if (!ok) toast("Could not download " + f.name + ". Check your internet connection.");
+    else if (EDIT && EDIT.it === it) { renderItem(it); showBoxSize(); }
+    else renderItem(it);
+  });
 }
 function closeBox(keep) {
   var e = EDIT; if (!e) return;
@@ -820,7 +948,7 @@ function closeBox(keep) {
   e.it.el.classList.remove("active");
   if (!keep) {
     if (e.isNew) return removeItem(e.it);
-    var s = e.saved; e.it.p = s.p; e.it.x = s.x; e.it.y = s.y; e.it.w = s.w; e.it.h = s.h; e.it.base = s.base;
+    var s = e.saved; e.it.p = s.p; e.it.x = s.x; e.it.y = s.y; e.it.w = s.w; e.it.h = s.h; e.it.base = s.base; e.it.manual = s.manual;
     renderItem(e.it);
     return;
   }
@@ -832,8 +960,20 @@ function changeSize(d) {
   var p = EDIT.it.p, steps = SIZES;
   var i = steps.indexOf(p.size); if (i < 0) i = steps.findIndex(function (v) { return v > p.size; }) - (d > 0 ? 1 : 0);
   p.size = steps[clamp(i + d, 0, steps.length - 1)];
-  $("sizeVal").textContent = p.size + " pt";
+  $("sizeIn").value = num(p.size);
   boxChanged();
+}
+
+function fitBox() {
+  if (!EDIT) return;
+  var it = EDIT.it, p = it.p, pad = boxPad(p);
+  it.manual = false;
+  if (it.base != null && p.text.indexOf("\n") < 0) {
+    var top = p.size * 0.8 + pad, oldBase = it.y + it.base;
+    it.y = oldBase - top; it.base = top; it.h = 0;
+  } else { var cy = it.y + it.h / 2; it.h = 0; it.y = cy; }
+  it.w = 2 * pad;
+  renderItem(it); showBoxSize();
 }
 
 async function applyEditor() {
@@ -841,6 +981,10 @@ async function applyEditor() {
   var items = ED.items.filter(function (it) { return it.kind !== "box" || it.p.text.trim() || it.p.bg !== "none"; });
   if (!items.length) return closeEditor();
   var ed = ED;
+  busy("Loading fonts…");
+  var loaded = await Promise.all(items.filter(function (it) { return it.kind === "box"; }).map(function (it) { return ensureFont(it.p); }));
+  busy(false);
+  if (loaded.indexOf(false) >= 0 && !confirm("A font could not be downloaded; a similar built-in font will be used. Apply anyway?")) return;
   var ok = await change("Applying…", async function (doc) {
     var page = doc.getPage(ed.index), R = norm(ed.vp1.rotation);
     for (var n = 0; n < items.length; n++) {
@@ -1032,9 +1176,20 @@ $("textOk").onclick = function () { closeBox(true); };
 $("textCancel").onclick = function () { closeBox(false); };
 $("textDel").onclick = function () { var it = EDIT.it; closeBox(true); removeItem(it); };
 $("textIn").oninput = boxChanged;
-$("fontSel").innerHTML = FONTS.map(function (f, i) { return '<option value="' + i + '">' + f[0] + "</option>"; }).join("");
-$("fontSel").onchange = function () { if (EDIT) { EDIT.it.p.font = +this.value; boxChanged(); } };
+buildFonts();
+$("fontSel").onchange = function () {
+  if (!EDIT) return;
+  EDIT.it.p.font = this.value;
+  if (FONTS[this.value].web) toast("Loading " + this.value + "…");
+  boxChanged();
+};
 $("boldBtn").onclick = function () { if (EDIT) { EDIT.it.p.bold = !EDIT.it.p.bold; this.classList.toggle("on", EDIT.it.p.bold); boxChanged(); } };
+$("italicBtn").onclick = function () { if (EDIT) { EDIT.it.p.italic = !EDIT.it.p.italic; this.classList.toggle("on", EDIT.it.p.italic); boxChanged(); } };
+$("sizeIn").oninput = function () { var v = readNum("sizeIn"); if (EDIT && v > 0) { EDIT.it.p.size = Math.min(v, 1000); boxChanged(); } };
+$("boxW").oninput = function () { var v = readNum("boxW"); if (EDIT && v > 0) { EDIT.it.w = Math.max(MIN_PT, v); EDIT.it.manual = true; boxChanged(); } };
+$("boxH").oninput = function () { var v = readNum("boxH"); if (EDIT && v > 0) { EDIT.it.h = Math.max(MIN_PT, v); EDIT.it.manual = true; boxChanged(); } };
+["sizeIn", "boxW", "boxH"].forEach(function (id) { $(id).onblur = function () { if (EDIT) { $("sizeIn").value = num(EDIT.it.p.size); showBoxSize(); } }; });
+$("fitBtn").onclick = fitBox;
 $("sizeUp").onclick = function () { changeSize(1); };
 $("sizeDown").onclick = function () { changeSize(-1); };
 $("zoomIn").onclick = function () { zoomBy(1.5); };
