@@ -23,23 +23,65 @@ Everything runs on the device. The photo tools never upload anything; the widget
 2. In Scriptable, tap **+** to create a new script, paste the code below and run it once. It installs all scripts:
 
    ```js
-   const base = "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/"
-   const scripts = [
-     ["metadata-remover.js", "Metadata Remover"],
-     ["metadata-viewer.js", "Metadata Viewer"],
-     ["screenshot-cleaner.js", "Screenshot Cleaner"],
-     ["link-cleaner.js", "Link Cleaner"],
-     ["market-widget.js", "Market Widget"],
-     ["news-reader.js", "News Reader"],
-     ["photo-editor.js", "Photo Editor"],
-     ["story-reader.js", "Story Reader"],
-     ["budget-tracker.js", "Budget Tracker"],
-   ]
-   const fm = FileManager.iCloud()
-   for (const [file, name] of scripts) {
-     const code = await new Request(base + file).loadString()
-     fm.writeString(fm.joinPath(fm.documentsDirectory(), name + ".js"), code)
-   }
+// Script Installer
+// GitHub'daki betikleri Scriptable'a indirir / günceller
+
+const base = "https://raw.githubusercontent.com/MehmetcanTozlu/metadata-remover/main/"
+
+const scripts = [
+  ["metadata-remover.js", "Metadata Remover"],
+  ["metadata-viewer.js", "Metadata Viewer"],
+  ["screenshot-cleaner.js", "Screenshot Cleaner"],
+  ["link-cleaner.js", "Link Cleaner"],
+  ["market-widget.js", "Market Widget"],
+  ["news-reader.js", "News Reader"],
+  ["photo-editor.js", "Photo Editor"],
+  ["story-reader.js", "Story Reader"],
+  ["budget-tracker.js", "Budget Tracker"],
+  ["doculens.js", "DocuLens"],
+]
+
+// iCloud kapalıysa yerel klasöre yaz
+let fm
+try {
+  fm = FileManager.iCloud()
+  fm.documentsDirectory()
+} catch (e) {
+  fm = FileManager.local()
+}
+
+const dir = fm.documentsDirectory()
+const installed = []
+const failed = []
+
+for (const [file, name] of scripts) {
+  try {
+    const req = new Request(base + file)
+    req.timeoutInterval = 20
+    const code = await req.loadString()
+    const status = req.response ? req.response.statusCode : 0
+
+    // 404 vb. durumda hata sayfasını betiğin üzerine yazma
+    if (status !== 200 || !code || !code.trim()) {
+      throw new Error("HTTP " + status)
+    }
+
+    fm.writeString(fm.joinPath(dir, name + ".js"), code)
+    installed.push(name)
+  } catch (error) {
+    failed.push(name + " (" + ((error && error.message) || error) + ")")
+  }
+}
+
+const alert = new Alert()
+alert.title = failed.length ? "Installed with errors" : "All scripts installed"
+alert.message =
+  "Installed (" + installed.length + "):\n" + (installed.join("\n") || "-") +
+  (failed.length ? "\n\nFailed (" + failed.length + "):\n" + failed.join("\n") : "")
+alert.addAction("OK")
+await alert.present()
+
+Script.complete()
    ```
 
    The scripts appear in the list. You can delete the installer script afterwards.
